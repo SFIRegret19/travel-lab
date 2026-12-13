@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../features/checkout/checkout_screen.dart';
+import '../../features/compare/compare_screen.dart';
 import '../../features/confirmation/confirmation_screen.dart';
 import '../../features/map/map_screen.dart';
 import '../../features/home/home_screen.dart';
@@ -29,6 +30,7 @@ final appRouter = GoRouter(
       builder: (_, state) => ResultsScreen(fromSearch: state.extra == true),
     ),
     GoRoute(path: Routes.map, builder: (_, _) => const MapScreen()),
+    GoRoute(path: Routes.compare, builder: (_, _) => const CompareScreen()),
     GoRoute(
       path: Routes.hotel,
       builder: (_, state) => HotelScreen(hotelId: state.pathParameters['id']!),

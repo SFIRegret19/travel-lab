@@ -16,6 +16,9 @@ class HotelResultCard extends StatelessWidget {
     required this.onTap,
     required this.onFavorite,
     required this.onPriceInfo,
+    this.compared,
+    this.compareLocked = false,
+    this.onCompare,
   });
 
   final Hotel hotel;
@@ -25,6 +28,14 @@ class HotelResultCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onFavorite;
   final VoidCallback onPriceInfo;
+
+  /// v2: отмечен ли отель для сравнения. Null — флажка нет (версия v1).
+  final bool? compared;
+
+  /// Выбрано максимум отелей, а этот не отмечен: флажок приглушён, нажатие
+  /// объясняет, почему больше нельзя.
+  final bool compareLocked;
+  final VoidCallback? onCompare;
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +97,17 @@ class HotelResultCard extends StatelessWidget {
                     right: 0,
                     child: _PageDots(),
                   ),
+                  if (compared != null)
+                    Positioned(
+                      bottom: 8,
+                      left: 8,
+                      child: _CompareToggle(
+                        key: Key('compare_${hotel.id}'),
+                        checked: compared!,
+                        locked: compareLocked,
+                        onTap: onCompare,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -253,6 +275,73 @@ class _RecommendedTag extends StatelessWidget {
           SizedBox(width: 6),
           Text('Рекомендуем', style: TextStyle(fontSize: 14)),
         ],
+      ),
+    );
+  }
+}
+
+/// Флажок «Сравнить» в левом нижнем углу фото: там нет ни «Рекомендуем», ни
+/// сердечка, поэтому они не перекрываются.
+class _CompareToggle extends StatelessWidget {
+  const _CompareToggle({
+    super.key,
+    required this.checked,
+    required this.locked,
+    required this.onTap,
+  });
+
+  final bool checked;
+  final bool locked;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      checked: checked,
+      label: 'Сравнить',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Opacity(
+          opacity: locked ? .45 : 1,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+            decoration: BoxDecoration(
+              color: const Color(0xD10C0C0E),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: checked ? AppColors.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: checked ? AppColors.accent : Colors.white70,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: checked
+                      ? const Icon(
+                          Icons.check,
+                          size: 16,
+                          color: AppColors.onAccent,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Сравнить',
+                  style: TextStyle(fontSize: 14, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

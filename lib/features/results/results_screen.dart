@@ -7,6 +7,8 @@ import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/variant.dart';
 import '../../core/widgets/error_state.dart';
+import '../../data/models/hotel.dart';
+import '../compare/compare_state.dart';
 import '../search/search_provider.dart';
 import 'filter_summary.dart';
 import 'results_state.dart';
@@ -31,6 +33,20 @@ class ResultsScreen extends ConsumerStatefulWidget {
 class _ResultsScreenState extends ConsumerState<ResultsScreen> {
   String _fact = randomLoadingFact();
 
+  void _toggleCompare(Hotel hotel) {
+    final added = ref.read(compareProvider.notifier).toggle(hotel);
+    if (added) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          key: Key('compare_limit'),
+          content: Text('Можно сравнить не больше трёх отелей'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     // На каждую новую загрузку (первый вход, правка поиска, «Повторить»)
@@ -42,6 +58,11 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     });
 
     final isV2 = ref.watch(appVariantProvider).isV2;
+    // Новый поиск: отмеченные отели могли выпасть из выдачи.
+    ref.listen(searchProvider, (_, _) {
+      if (isV2) ref.read(compareProvider.notifier).clear();
+    });
+    final compare = isV2 ? ref.watch(compareProvider) : const <Hotel>[];
     final params = ref.watch(searchProvider);
     final results = ref.watch(searchResultsProvider);
     final loading = results.isLoading;
@@ -52,6 +73,13 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     final fromSearch = widget.fromSearch;
 
     return Scaffold(
+      bottomNavigationBar: compare.isEmpty
+          ? null
+          : _CompareBar(
+              count: compare.length,
+              onOpen: () => context.push(Routes.compare),
+              onClear: ref.read(compareProvider.notifier).clear,
+            ),
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
@@ -120,12 +148,16 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                 itemCount: hotels.length,
                 itemBuilder: (context, i) {
                   final hotel = hotels[i];
+                  final compared = compare.any((h) => h.id == hotel.id);
                   return HotelResultCard(
                     key: Key('hotel_card_${hotel.id}'),
                     hotel: hotel,
                     city: params.displayCity,
                     nights: params.nights,
                     favorite: favorites.contains(hotel.id),
+                    compared: isV2 ? compared : null,
+                    compareLocked: compare.length >= compareLimit && !compared,
+                    onCompare: () => _toggleCompare(hotel),
                     onTap: () => context.push(Routes.hotelPath(hotel.id)),
                     onFavorite: () =>
                         ref.read(favoritesProvider.notifier).toggle(hotel.id),
@@ -137,6 +169,63 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// v2: панель внизу выдачи, пока отмечен хотя бы один отель. С одним отелем
+/// кнопка неактивна: сравнивать не с чем.
+class _CompareBar extends StatelessWidget {
+  const _CompareBar({
+    required this.count,
+    required this.onOpen,
+    required this.onClear,
+  });
+
+  final int count;
+  final VoidCallback onOpen;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: const Key('compare_bar'),
+      color: AppColors.background,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (count < 2)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    'Выберите ещё один отель',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  key: const Key('compare_open'),
+                  onPressed: count < 2 ? null : onOpen,
+                  child: Text('Сравнить · $count'),
+                ),
+              ),
+              TextButton(
+                key: const Key('compare_clear'),
+                onPressed: onClear,
+                child: const Text('Очистить выбор'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

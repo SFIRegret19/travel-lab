@@ -4,6 +4,7 @@ abstract final class Routes {
   static const citySuggest = '/search/city';
   static const results = '/results';
   static const map = '/results/map';
+  static const compare = '/results/compare';
   static const hotel = '/hotel/:id';
   static const rooms = '/hotel/:id/rooms';
   static const reviews = '/hotel/:id/reviews';
