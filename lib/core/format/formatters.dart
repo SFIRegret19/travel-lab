@@ -47,6 +47,17 @@ String formatReviews(int n) => '$n ${_plural(n, 'отзыв', 'отзыва', '�
 String formatFoundOffers(int n) =>
     'Нашли $n ${_plural(n, 'предложение', 'предложения', 'предложений')}';
 
+/// «1 вариант», «3 варианта», «5 вариантов» (v2).
+String formatVariants(int n) =>
+    '$n ${_plural(n, 'вариант', 'варианта', 'вариантов')}';
+
+/// «Показать 3 варианта»: подпись кнопки шторки фильтров (v2).
+String formatShowVariants(int n) => 'Показать ${formatVariants(n)}';
+
+/// «Найден 1 вариант», «Найдено 5 вариантов»: строка над выдачей (v2).
+String formatFoundVariants(int n) =>
+    '${_plural(n, 'Найден', 'Найдено', 'Найдено')} ${formatVariants(n)}';
+
 String formatRoomsLeft(int n) =>
     'Осталось $n ${_plural(n, 'номер', 'номера', 'номеров')}';
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format/formatters.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/variant.dart';
 import '../../../data/models/hotel.dart';
 import '../../search/search_provider.dart';
 import '../results_state.dart';
@@ -116,8 +117,16 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
     Navigator.pop(context);
   }
 
+  /// v2: один шаг вместо снятия условий по одному. Применяется кнопкой внизу,
+  /// как и остальной выбор: крестик по-прежнему отбрасывает черновик.
+  void _resetDraft() {
+    _update(const HotelFilters());
+    _syncFields();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isV2 = ref.watch(appVariantProvider).isV2;
     final params = ref.watch(searchProvider);
     final sort = ref.watch(sortProvider);
     _hotels = ref.watch(searchResultsProvider).value ?? const [];
@@ -146,6 +155,12 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
                       ),
                     ),
                   ),
+                  if (isV2)
+                    TextButton(
+                      key: const Key('filters_reset'),
+                      onPressed: _draft.isEmpty ? null : _resetDraft,
+                      child: const Text('Сбросить'),
+                    ),
                   IconButton.filledTonal(
                     key: const Key('filters_close'),
                     style: IconButton.styleFrom(
@@ -406,7 +421,11 @@ class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
                     FilledButton(
                       key: const Key('filters_apply'),
                       onPressed: _apply,
-                      child: const Text('Применить'),
+                      child: Text(
+                        isV2 && found > 0
+                            ? formatShowVariants(found)
+                            : 'Применить',
+                      ),
                     ),
                   ],
                 ),

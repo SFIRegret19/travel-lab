@@ -5,9 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../core/format/formatters.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/variant.dart';
 import '../../core/widgets/error_state.dart';
 import '../search/search_provider.dart';
+import 'filter_summary.dart';
 import 'results_state.dart';
+import 'widgets/active_filters_bar.dart';
 import 'widgets/filter_chips_bar.dart';
 import 'widgets/hotel_result_card.dart';
 import 'widgets/map_banner.dart';
@@ -38,6 +41,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
       }
     });
 
+    final isV2 = ref.watch(appVariantProvider).isV2;
     final params = ref.watch(searchProvider);
     final results = ref.watch(searchResultsProvider);
     final loading = results.isLoading;
@@ -103,11 +107,13 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
               ),
             )
           else ...[
+            if (isV2)
+              SliverToBoxAdapter(child: ActiveFiltersBar(found: hotels.length)),
             const SliverToBoxAdapter(child: MapBanner()),
             if (hotels.isEmpty)
-              const SliverFillRemaining(
+              SliverFillRemaining(
                 hasScrollBody: false,
-                child: _EmptyState(),
+                child: isV2 ? const _EmptyStateV2() : const _EmptyState(),
               )
             else
               SliverList.builder(
@@ -196,6 +202,78 @@ class _SearchPill extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// v2: пустая выдача называет причину и сразу предлагает выход: снять условие,
+/// которое сужает сильнее всего, сбросить все фильтры или поменять даты.
+class _EmptyStateV2 extends ConsumerWidget {
+  const _EmptyStateV2();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filters = ref.watch(filtersProvider);
+    final best = bestRelaxation(
+      ref.watch(searchResultsProvider).value ?? const [],
+      ref.watch(searchProvider),
+      filters,
+      ref.watch(sortProvider),
+    );
+    final notifier = ref.read(filtersProvider.notifier);
+
+    return Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text(
+            'Ничего не найдено',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            key: const Key('empty_hint'),
+            filters.isEmpty
+                ? 'Попробуйте изменить даты или город'
+                : best == null
+                ? 'Выбранные условия вместе ничего не дают'
+                : 'Условия вместе ничего не дают. Если убрать '
+                      '«${best.filter.label}», найдётся '
+                      '${formatVariants(best.found)}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 20),
+          if (best != null) ...[
+            FilledButton(
+              key: const Key('relax_filter'),
+              onPressed: () => notifier.apply(best.filter.remove(filters)),
+              child: Text('Убрать «${best.filter.label}»'),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (!filters.isEmpty) ...[
+            best == null
+                ? FilledButton(
+                    key: const Key('reset_filters'),
+                    onPressed: notifier.reset,
+                    child: const Text('Сбросить все фильтры'),
+                  )
+                : OutlinedButton(
+                    key: const Key('reset_filters'),
+                    onPressed: notifier.reset,
+                    child: const Text('Сбросить все фильтры'),
+                  ),
+            const SizedBox(height: 4),
+          ],
+          TextButton(
+            key: const Key('change_dates'),
+            onPressed: () => context.push(Routes.search, extra: true),
+            child: const Text('Изменить даты'),
+          ),
+        ],
       ),
     );
   }
