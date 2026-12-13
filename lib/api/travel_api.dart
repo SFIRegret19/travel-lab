@@ -107,7 +107,12 @@ class TravelApi {
       return data;
     } on DioException catch (e) {
       final response = e.response;
-      if (response == null) throw const ApiException.network();
+      if (response == null) {
+        // Таймаут ожидания ответа: запрос уже ушёл, сервер мог его выполнить.
+        throw e.type == DioExceptionType.receiveTimeout
+            ? const ApiException.responseLost()
+            : const ApiException.network();
+      }
       throw ApiException.fromResponse(response.statusCode ?? 0, response.data);
     }
   }

@@ -101,6 +101,149 @@ Future<void> showPriceChangedSheet(
   );
 }
 
+/// v2: оплата не прошла из-за сети. Возвращает true, если нажали «Повторить»
+/// (повтор уходит с тем же ключом, второй брони не будет).
+///
+/// [unsure]: ответ не пришёл уже после отправки, бронь могла создаться.
+/// Тогда честно говорим, что не знаем, и предлагаем проверить, а не
+/// утверждаем, что заказ не оформлен.
+Future<bool> showNoConnectionSheet(
+  BuildContext context, {
+  required bool unsure,
+}) async {
+  final retry = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.surface,
+    shape: _shape,
+    builder: (sheet) => _StatusSheet(
+      key: const Key('no_connection_sheet'),
+      icon: Icons.wifi_off_rounded,
+      title: unsure ? 'Не удалось проверить заказ' : 'Нет соединения',
+      text: unsure
+          ? 'Связь оборвалась, и мы не знаем, оформлен ли заказ. Проверьте '
+                'ещё раз: второй заказ не создастся.'
+          : 'Запрос не дошёл до сервера, заказ не оформлен. Проверьте '
+                'интернет и повторите. Введённые данные сохранены.',
+      actions: [
+        FilledButton(
+          key: const Key('no_connection_retry'),
+          onPressed: () => Navigator.pop(sheet, true),
+          child: Text(unsure ? 'Проверить ещё раз' : 'Повторить'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonal(
+          key: const Key('no_connection_close'),
+          onPressed: () => Navigator.pop(sheet, false),
+          child: const Text('Закрыть'),
+        ),
+      ],
+    ),
+  );
+  return retry ?? false;
+}
+
+/// v2: «Проверяем заказ» на время повторного запроса. Закрыть шторку нельзя,
+/// пока идёт проверка; возвращённая функция закрывает её сама.
+VoidCallback showCheckingOrderSheet(BuildContext context) {
+  BuildContext? sheetContext;
+  showModalBottomSheet<void>(
+    context: context,
+    isDismissible: false,
+    enableDrag: false,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.surface,
+    shape: _shape,
+    builder: (sheet) {
+      sheetContext = sheet;
+      return const PopScope(
+        canPop: false,
+        child: _StatusSheet(
+          key: Key('checking_order_sheet'),
+          title: 'Проверяем заказ',
+          text:
+              'Связь оборвалась после отправки. Узнаём, оформлен ли заказ. '
+              'Не нажимайте «Оплатить» ещё раз: дубль не создастся.',
+          progress: true,
+        ),
+      );
+    },
+  );
+  return () {
+    final sheet = sheetContext;
+    if (sheet != null && sheet.mounted) Navigator.of(sheet).pop();
+  };
+}
+
+class _StatusSheet extends StatelessWidget {
+  const _StatusSheet({
+    super.key,
+    required this.title,
+    required this.text,
+    this.icon,
+    this.progress = false,
+    this.actions = const [],
+  });
+
+  final String title;
+  final String text;
+  final IconData? icon;
+  final bool progress;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceHigh,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: progress
+                  ? const Padding(
+                      padding: EdgeInsets.all(15),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 3,
+                        color: AppColors.accent,
+                      ),
+                    )
+                  : Icon(icon, size: 28),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 16,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              ...actions,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PriceTile extends StatelessWidget {
   const _PriceTile({
     required this.title,

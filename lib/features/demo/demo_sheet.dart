@@ -134,6 +134,13 @@ class _DemoSheet extends ConsumerWidget {
               s.validationError,
               (cur, on) => cur.copyWith(validationError: on),
             ),
+            toggle(
+              'lostResponse',
+              'Ответ потерян',
+              'Бронь создана, но ответ не дошёл до приложения',
+              s.lostResponse,
+              (cur, on) => cur.copyWith(lostResponse: on),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [

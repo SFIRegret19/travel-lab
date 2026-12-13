@@ -49,10 +49,20 @@ final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 /// Заглушка сервера: отвечает на пять запросов из `api/openapi.yaml` теми же
 /// кодами и телами, что и настоящий сервер. Данные берёт из каталога.
 class MockServer {
-  MockServer({required this.settings, required this.today});
+  MockServer({
+    required this.settings,
+    required this.today,
+    this.reachable = _alwaysReachable,
+  });
 
   final MockSettings Function() settings;
   final DateTime Function() today;
+
+  /// Есть ли настоящая сеть. Спрашивается только перед оформлением брони:
+  /// без сети запрос не уходит, как и у настоящего сервера.
+  final Future<bool> Function() reachable;
+
+  static Future<bool> _alwaysReachable() async => true;
 
   final _bookings = <String, Json>{};
   final _replays = <String, ({String body, String bookingId})>{};
@@ -61,7 +71,8 @@ class MockServer {
   Future<ResponseBody> handle(RequestOptions options) async {
     final s = settings();
     if (s.latency > Duration.zero) await Future<void>.delayed(s.latency);
-    if (s.offline) {
+    final isBooking = options.method == 'POST' && options.path == '/bookings';
+    if (s.offline || (isBooking && !await reachable())) {
       throw DioException.connectionError(
         requestOptions: options,
         reason: 'Нет сети',
@@ -75,7 +86,19 @@ class MockServer {
           'Что-то пошло не так. Попробуйте ещё раз',
         );
       }
-      return _route(options, s);
+      final response = _route(options, s);
+      // Бронь создана, но ответ «потерялся» по дороге: клиент видит таймаут.
+      // Повтор с тем же ключом вернёт уже созданную бронь (ответ 200).
+      if (s.lostResponse &&
+          options.method == 'POST' &&
+          options.path == '/bookings' &&
+          response.statusCode == 201) {
+        throw DioException.receiveTimeout(
+          timeout: const Duration(seconds: 10),
+          requestOptions: options,
+        );
+      }
+      return response;
     } on _HttpError catch (e) {
       return _response(e.status, e.toJson());
     } on TypeError {

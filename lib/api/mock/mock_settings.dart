@@ -12,6 +12,7 @@ class MockSettings {
     this.soldOut = false,
     this.priceChanged = false,
     this.validationError = false,
+    this.lostResponse = false,
   });
 
   /// Задержка ответа: на ней видно состояние загрузки.
@@ -38,6 +39,10 @@ class MockSettings {
   /// Оформление отклоняется проверкой полей (422).
   final bool validationError;
 
+  /// Оформление проходит, бронь создаётся, но ответ до приложения не доходит
+  /// (таймаут после отправки). Повтор с тем же ключом вернёт созданную бронь.
+  final bool lostResponse;
+
   MockSettings copyWith({
     Duration? latency,
     bool? offline,
@@ -47,6 +52,7 @@ class MockSettings {
     bool? soldOut,
     bool? priceChanged,
     bool? validationError,
+    bool? lostResponse,
   }) {
     return MockSettings(
       latency: latency ?? this.latency,
@@ -57,6 +63,7 @@ class MockSettings {
       soldOut: soldOut ?? this.soldOut,
       priceChanged: priceChanged ?? this.priceChanged,
       validationError: validationError ?? this.validationError,
+      lostResponse: lostResponse ?? this.lostResponse,
     );
   }
 }

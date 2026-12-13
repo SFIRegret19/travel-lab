@@ -12,6 +12,7 @@ import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/today_provider.dart';
 import '../../core/uuid.dart';
+import '../../core/variant.dart';
 import '../../core/widgets/error_state.dart';
 import '../../data/hotel_details.dart';
 import '../../data/hotel_rooms.dart';
@@ -86,6 +87,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String? _attemptBody;
   String? _attemptKey;
 
+  /// v2: запрос с текущим ключом уже уходил и остался без ответа, значит
+  /// бронь могла создаться. Пока это так, любую сетевую ошибку объясняем как
+  /// «не знаем, оформлен ли заказ», а не «заказ не оформлен».
+  bool _unsure = false;
+
   Iterable<_Spec> get _all => [
     _emailSpec,
     _phoneSpec,
@@ -126,12 +132,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     super.dispose();
   }
 
+  /// [recheck]: повтор после потерянного ответа (v2). Запрос тот же, с тем же
+  /// ключом: если бронь уже создана, сервер вернёт её, а не создаст вторую.
   Future<void> _pay(
     BookingSelection selection,
     CheckoutPrice price,
     DateTime from,
-    DateTime to,
-  ) async {
+    DateTime to, {
+    bool recheck = false,
+    VoidCallback? onSettled,
+  }) async {
     if (_submitting) return;
     final errors = <_Spec, String>{};
     for (final spec in _all) {
@@ -176,6 +186,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (body != _attemptBody) {
       _attemptBody = body;
       _attemptKey = newUuid();
+      _unsure = false;
     }
 
     setState(() => _submitting = true);
@@ -184,17 +195,42 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final booking = await ref
           .read(travelApiProvider)
           .createBooking(request, idempotencyKey: _attemptKey!);
+      onSettled?.call();
       if (!mounted) return;
       context.go(Routes.confirmationPath(booking.id));
     } on ApiException catch (e) {
+      onSettled?.call();
       failure = e;
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
     // Кнопка уже свободна, пока пользователь читает модалку или диалог.
     if (failure != null && mounted) {
-      await _onError(failure, selection, price, from, to);
+      await _onError(failure, selection, price, from, to, recheck: recheck);
     }
+  }
+
+  /// Пауза перед проверкой заказа: шторка успевает показаться и прочитаться.
+  static const _checkDelay = Duration(milliseconds: 1200);
+
+  /// v2: ответ потерян после отправки. Показываем «Проверяем заказ» и
+  /// повторяем тот же запрос: бронь либо найдётся, либо создастся один раз.
+  Future<void> _checkOrder(
+    BookingSelection selection,
+    CheckoutPrice price,
+    DateTime from,
+    DateTime to,
+  ) async {
+    final close = showCheckingOrderSheet(context);
+    await Future<void>.delayed(_checkDelay);
+    if (!mounted) {
+      close();
+      return;
+    }
+    // Шторка остаётся, пока идёт повторный запрос: закрываем её, только когда
+    // известен результат, перед подтверждением или следующей шторкой.
+    await _pay(selection, price, from, to, recheck: true, onSettled: close);
+    close(); // на случай раннего выхода из _pay: повторный вызов безвреден
   }
 
   /// Что делать с ответом об ошибке: у каждого кода своё состояние экрана.
@@ -203,8 +239,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     BookingSelection selection,
     CheckoutPrice price,
     DateTime from,
-    DateTime to,
-  ) async {
+    DateTime to, {
+    bool recheck = false,
+  }) async {
     switch (e.code) {
       case ApiErrorCode.priceChanged:
         final total = e.currentTotal;
@@ -247,8 +284,24 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       default:
     }
 
-    // Нет сети, ошибка сервера и прочее: форма остаётся заполненной,
-    // «Повторить» отправляет тот же запрос с тем же ключом.
+    if (ref.read(appVariantProvider).isV2 && e.isNetwork) {
+      // Ответ потерян после отправки: бронь могла создаться, сначала
+      // проверяем. Если и проверка не удалась, честно говорим, что не знаем.
+      if (e.maybeDelivered) _unsure = true;
+      if (e.maybeDelivered && !recheck) {
+        await _checkOrder(selection, price, from, to);
+        return;
+      }
+      final retry = await showNoConnectionSheet(context, unsure: _unsure);
+      if (retry && mounted) {
+        await _pay(selection, price, from, to, recheck: _unsure);
+      }
+      return;
+    }
+
+    // v1: нет сети, ошибка сервера и прочее: форма остаётся заполненной,
+    // «Повторить» отправляет тот же запрос с тем же ключом. Сообщение одно на
+    // все случаи, даже если бронь уже создана, а потерялся только ответ.
     final (title, _) = describeError(e);
     ScaffoldMessenger.of(context)
       ..clearSnackBars()

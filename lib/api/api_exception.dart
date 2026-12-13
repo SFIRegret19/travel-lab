@@ -39,6 +39,7 @@ class ApiException implements Exception {
     required this.message,
     this.fields = const [],
     this.currentTotal,
+    this.maybeDelivered = false,
   });
 
   const ApiException.network()
@@ -46,14 +47,26 @@ class ApiException implements Exception {
       code = ApiErrorCode.unknown,
       message = 'Нет соединения с сервером',
       fields = const [],
-      currentTotal = null;
+      currentTotal = null,
+      maybeDelivered = false;
+
+  /// Запрос ушёл, а ответ не пришёл (обрыв после отправки): сервер мог его
+  /// обработать. Для `POST /bookings` это значит «бронь, возможно, создана».
+  const ApiException.responseLost()
+    : status = null,
+      code = ApiErrorCode.unknown,
+      message = 'Ответ сервера не получен',
+      fields = const [],
+      currentTotal = null,
+      maybeDelivered = true;
 
   const ApiException.malformed()
     : status = 200,
       code = ApiErrorCode.unknown,
       message = 'Сервер вернул непонятный ответ',
       fields = const [],
-      currentTotal = null;
+      currentTotal = null,
+      maybeDelivered = false;
 
   factory ApiException.fromResponse(int status, Object? body) {
     if (body is! Map<String, dynamic>) {
@@ -85,6 +98,9 @@ class ApiException implements Exception {
 
   /// Для `PRICE_CHANGED`: новая итоговая сумма.
   final int? currentTotal;
+
+  /// Запрос ушёл, а ответ не пришёл: сервер мог его выполнить.
+  final bool maybeDelivered;
 
   bool get isNetwork => status == null;
   bool get isNotFound => status == 404;
