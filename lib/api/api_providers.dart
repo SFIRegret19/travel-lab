@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/time/today_provider.dart';
+import '../core/variant.dart';
 import 'mock/mock_server.dart';
 import 'mock/mock_settings.dart';
 import 'travel_api.dart';
@@ -32,23 +33,40 @@ class MockAdapter implements HttpClientAdapter {
 /// ошибку нужно показать пользователю и дать кнопку «Повторить».
 Duration? noRetry(int retryCount, Object error) => null;
 
-/// Проверка настоящего соединения перед оформлением брони: включили авиарежим
-/// на телефоне — «Оплатить» получит ошибку сети, как у настоящего сервера.
-/// В `flutter test` (там задана переменная FLUTTER_TEST) сеть считается
-/// доступной, чтобы тесты не ходили в интернет. Хотя бы один из адресов
-/// отвечает, значит сеть есть: так один заблокированный порт в аудитории не
-/// превращает приложение в «офлайн».
+/// Проверка настоящего соединения перед каждым запросом (только v2): включили
+/// авиарежим на телефоне — любой запрос получит ошибку сети, как у настоящего
+/// сервера. В v1 сеть не проверяется, там остаётся ручной переключатель «Нет
+/// сети» на демо-панели. В `flutter test` (там задана переменная FLUTTER_TEST)
+/// сеть считается доступной, чтобы тесты не ходили в интернет. Хотя бы один из
+/// адресов отвечает, значит сеть есть: так один заблокированный порт в
+/// аудитории не превращает приложение в «офлайн».
 final networkProbeProvider = Provider<Future<bool> Function()>(
-  (ref) => Platform.environment.containsKey('FLUTTER_TEST')
-      ? () async => true
-      : _probeInternet,
+  (ref) =>
+      ref.read(appVariantProvider).isV2 &&
+          !Platform.environment.containsKey('FLUTTER_TEST')
+      ? _probeInternetCached
+      : () async => true,
 );
 
-const _probeHosts = [
-  ('1.1.1.1', 443),
-  ('8.8.8.8', 53),
-  ('77.88.8.8', 53),
-];
+Future<bool>? _probeInFlight;
+DateTime? _lastOnline;
+
+/// Выдача шлёт несколько запросов подряд: общий ответ на всех и память на
+/// пять секунд, чтобы не открывать сокеты на каждый запрос.
+Future<bool> _probeInternetCached() {
+  final seen = _lastOnline;
+  if (seen != null &&
+      DateTime.now().difference(seen) < const Duration(seconds: 5)) {
+    return Future.value(true);
+  }
+  return _probeInFlight ??= _probeInternet().then((ok) {
+    _probeInFlight = null;
+    if (ok) _lastOnline = DateTime.now();
+    return ok;
+  });
+}
+
+const _probeHosts = [('1.1.1.1', 443), ('8.8.8.8', 53), ('77.88.8.8', 53)];
 
 Future<bool> _probeInternet() async {
   Future<bool> reach((String, int) host) async {

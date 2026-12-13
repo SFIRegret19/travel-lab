@@ -6,6 +6,7 @@ import 'package:travel_lab/api/api_exception.dart';
 import 'package:travel_lab/api/api_providers.dart';
 import 'package:travel_lab/api/mock/mock_settings.dart';
 import 'package:travel_lab/app.dart';
+import 'package:travel_lab/core/format/formatters.dart';
 import 'package:travel_lab/core/router/app_router.dart';
 import 'package:travel_lab/core/router/routes.dart';
 import 'package:travel_lab/core/time/today_provider.dart';
@@ -14,6 +15,7 @@ import 'package:travel_lab/data/hotel_details.dart';
 import 'package:travel_lab/data/hotel_rooms.dart';
 import 'package:travel_lab/data/hotels_catalog.dart';
 import 'package:travel_lab/data/models/booking.dart';
+import 'package:travel_lab/features/search/search_params.dart';
 import 'package:travel_lab/features/rooms/booking_selection.dart';
 
 import 'test_helpers.dart';
@@ -80,9 +82,7 @@ void main() {
   test('потерянный ответ отличается от обрыва до отправки', () async {
     final container = ProviderContainer(overrides: [instantMockApi]);
     addTearDown(container.dispose);
-    container
-        .read(mockSettingsProvider.notifier)
-        .update((_) => lost);
+    container.read(mockSettingsProvider.notifier).update((_) => lost);
     final api = container.read(travelApiProvider);
     final hotel = hotelsCatalog.firstWhere((h) => h.id == '3');
     final room = roomsFor(hotel).first;
@@ -116,9 +116,7 @@ void main() {
     final again = await api.createBooking(request, idempotencyKey: 'k1');
     expect(again.id, first.id);
 
-    container
-        .read(mockSettingsProvider.notifier)
-        .update((_) => offline);
+    container.read(mockSettingsProvider.notifier).update((_) => offline);
     await expectLater(
       api.createBooking(request, idempotencyKey: 'k2'),
       throwsA(
@@ -131,103 +129,198 @@ void main() {
     );
   });
 
-  group('v1', () {
-    testWidgets('ответ потерян: пишет «Заказ не оформлен», хотя бронь создана', (
-      tester,
-    ) async {
-      await openCheckout(tester, variant: AppVariant.v1, settings: lost);
-      await pay(tester);
-      await tester.pumpAndSettle();
-      expect(find.text('Нет соединения. Заказ не оформлен'), findsOneWidget);
-      expect(find.byKey(const Key('no_connection_sheet')), findsNothing);
+  test(
+    'нет настоящей сети: ошибку получает любой запрос, не только оплата',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          instantMockApi,
+          networkProbeProvider.overrideWithValue(() async => false),
+        ],
+      );
+      addTearDown(container.dispose);
+      await expectLater(
+        container
+            .read(travelApiProvider)
+            .searchHotels(const SearchParams(city: 'Москва')),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.isNetwork, 'isNetwork', isTrue)
+              .having((e) => e.maybeDelivered, 'maybeDelivered', isFalse),
+        ),
+      );
+    },
+  );
 
-      // Повтор безопасен благодаря ключу: приходит та же, первая бронь.
-      await tester.tap(find.text('Повторить'));
-      await tester.pumpAndSettle();
-      expect(find.text('Заказ TL-482916'), findsOneWidget);
-    });
+  group('v1', () {
+    testWidgets(
+      'ответ потерян: пишет «Заказ не оформлен», хотя бронь создана',
+      (tester) async {
+        await openCheckout(tester, variant: AppVariant.v1, settings: lost);
+        await pay(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('Нет соединения. Заказ не оформлен'), findsOneWidget);
+        expect(find.byKey(const Key('no_connection_sheet')), findsNothing);
+
+        // Повтор безопасен благодаря ключу: приходит та же, первая бронь.
+        await tester.tap(find.text('Повторить'));
+        await tester.pumpAndSettle();
+        expect(find.text('Заказ TL-482916'), findsOneWidget);
+      },
+    );
   });
 
   group('v2', () {
-    testWidgets('нет сети: шторка «Нет соединения», форма цела, повтор работает', (
-      tester,
-    ) async {
-      final container = await openCheckout(
-        tester,
-        variant: AppVariant.v2,
-        settings: offline,
-      );
+    testWidgets(
+      'нет сети: шторка «Нет соединения», форма цела, повтор работает',
+      (tester) async {
+        final container = await openCheckout(
+          tester,
+          variant: AppVariant.v2,
+          settings: offline,
+        );
+        await pay(tester);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('no_connection_sheet')), findsOneWidget);
+        expect(find.text('Нет соединения'), findsOneWidget);
+        expect(find.text('Повторить'), findsOneWidget);
+        expect(find.text('Нет соединения. Заказ не оформлен'), findsNothing);
+
+        // «Закрыть» возвращает к форме, данные на месте.
+        await tester.tap(find.byKey(const Key('no_connection_close')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('no_connection_sheet')), findsNothing);
+        expect(find.text('Иванов'), findsOneWidget);
+
+        await pay(tester);
+        await tester.pumpAndSettle();
+        container
+            .read(mockSettingsProvider.notifier)
+            .update((s) => s.copyWith(offline: false));
+        await tester.tap(find.byKey(const Key('no_connection_retry')));
+        await tester.pumpAndSettle();
+        expect(find.text('Бронирование подтверждено'), findsOneWidget);
+        expect(find.text('Заказ TL-482916'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ответ потерян: «Проверяем заказ», потом подтверждение той же брони',
+      (tester) async {
+        await openCheckout(tester, variant: AppVariant.v2, settings: lost);
+        await pay(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const Key('checking_order_sheet')), findsOneWidget);
+        expect(find.text('Проверяем заказ'), findsOneWidget);
+        // Пока идёт проверка, шторку закрыть нельзя.
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('checking_order_sheet')), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('checking_order_sheet')), findsNothing);
+        expect(find.text('Бронирование подтверждено'), findsOneWidget);
+        expect(find.text('Заказ TL-482916'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'проверка не удалась: честно «не знаем», повтор находит бронь',
+      (tester) async {
+        final container = await openCheckout(
+          tester,
+          variant: AppVariant.v2,
+          settings: lost,
+        );
+        await pay(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const Key('checking_order_sheet')), findsOneWidget);
+        // Связь пропала и на время проверки.
+        container
+            .read(mockSettingsProvider.notifier)
+            .update((s) => s.copyWith(offline: true));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Не удалось проверить заказ'), findsOneWidget);
+        expect(find.text('Проверить ещё раз'), findsOneWidget);
+        expect(find.textContaining('заказ не оформлен'), findsNothing);
+
+        container
+            .read(mockSettingsProvider.notifier)
+            .update((s) => s.copyWith(offline: false));
+        await tester.tap(find.byKey(const Key('no_connection_retry')));
+        await tester.pumpAndSettle();
+        expect(find.text('Бронирование подтверждено'), findsOneWidget);
+        expect(find.text('Заказ TL-482916'), findsOneWidget);
+      },
+    );
+  });
+
+  group('цена и «раскуплен» (ДЗ4, проблема 5 и шторка 409)', () {
+    const raised = MockSettings(latency: Duration.zero, priceChanged: true);
+    const soldOut = MockSettings(latency: Duration.zero, soldOut: true);
+
+    testWidgets('v1: подорожание с одной кнопкой «Отлично»', (tester) async {
+      await openCheckout(tester, variant: AppVariant.v1, settings: raised);
       await pay(tester);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('no_connection_sheet')), findsOneWidget);
-      expect(find.text('Нет соединения'), findsOneWidget);
-      expect(find.text('Повторить'), findsOneWidget);
-      expect(find.text('Нет соединения. Заказ не оформлен'), findsNothing);
-
-      // «Закрыть» возвращает к форме, данные на месте.
-      await tester.tap(find.byKey(const Key('no_connection_close')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('no_connection_sheet')), findsNothing);
-      expect(find.text('Иванов'), findsOneWidget);
-
-      await pay(tester);
-      await tester.pumpAndSettle();
-      container
-          .read(mockSettingsProvider.notifier)
-          .update((s) => s.copyWith(offline: false));
-      await tester.tap(find.byKey(const Key('no_connection_retry')));
-      await tester.pumpAndSettle();
-      expect(find.text('Бронирование подтверждено'), findsOneWidget);
-      expect(find.text('Заказ TL-482916'), findsOneWidget);
+      expect(find.byKey(const Key('price_changed_ok')), findsOneWidget);
+      expect(find.byKey(const Key('price_changed_other')), findsNothing);
+      expect(find.text('Отлично'), findsOneWidget);
     });
 
-    testWidgets('ответ потерян: «Проверяем заказ», потом подтверждение той же брони', (
+    testWidgets('v2: подорожание объяснено, есть выбор, цена принимается', (
       tester,
     ) async {
-      await openCheckout(tester, variant: AppVariant.v2, settings: lost);
+      await openCheckout(tester, variant: AppVariant.v2, settings: raised);
       await pay(tester);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byKey(const Key('checking_order_sheet')), findsOneWidget);
-      expect(find.text('Проверяем заказ'), findsOneWidget);
-      // Пока идёт проверка, шторку закрыть нельзя.
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(const Key('checking_order_sheet')), findsOneWidget);
-
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('checking_order_sheet')), findsNothing);
-      expect(find.text('Бронирование подтверждено'), findsOneWidget);
-      expect(find.text('Заказ TL-482916'), findsOneWidget);
+      expect(find.textContaining('Деньги не списаны'), findsOneWidget);
+      expect(find.byKey(const Key('price_changed_other')), findsOneWidget);
+      expect(find.text('Принять цену ${formatPrice(1076)}'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('price_changed_ok')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('price_changed_other')), findsNothing);
+      expect(find.byKey(const Key('summary_surcharge')), findsOneWidget);
     });
 
-    testWidgets('проверка не удалась: честно «не знаем», повтор находит бронь', (
+    testWidgets('v2: «Выбрать другой номер» не принимает новую цену', (
       tester,
     ) async {
-      final container = await openCheckout(
-        tester,
-        variant: AppVariant.v2,
-        settings: lost,
-      );
+      await openCheckout(tester, variant: AppVariant.v2, settings: raised);
       await pay(tester);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byKey(const Key('checking_order_sheet')), findsOneWidget);
-      // Связь пропала и на время проверки.
-      container
-          .read(mockSettingsProvider.notifier)
-          .update((s) => s.copyWith(offline: true));
       await tester.pumpAndSettle();
-
-      expect(find.text('Не удалось проверить заказ'), findsOneWidget);
-      expect(find.text('Проверить ещё раз'), findsOneWidget);
-      expect(find.textContaining('заказ не оформлен'), findsNothing);
-
-      container
-          .read(mockSettingsProvider.notifier)
-          .update((s) => s.copyWith(offline: false));
-      await tester.tap(find.byKey(const Key('no_connection_retry')));
+      await tester.tap(find.byKey(const Key('price_changed_other')));
       await tester.pumpAndSettle();
-      expect(find.text('Бронирование подтверждено'), findsOneWidget);
-      expect(find.text('Заказ TL-482916'), findsOneWidget);
+      expect(find.byKey(const Key('price_changed_other')), findsNothing);
+      expect(find.byKey(const Key('summary_surcharge')), findsNothing);
+    });
+
+    testWidgets('v1: «раскуплен» остаётся диалогом с «К номерам»', (
+      tester,
+    ) async {
+      await openCheckout(tester, variant: AppVariant.v1, settings: soldOut);
+      await pay(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('offer_unavailable_dialog')), findsOneWidget);
+      expect(find.byKey(const Key('offer_unavailable_sheet')), findsNothing);
+    });
+
+    testWidgets('v2: «раскуплен» шторкой с двумя выходами', (tester) async {
+      await openCheckout(tester, variant: AppVariant.v2, settings: soldOut);
+      await pay(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('offer_unavailable_sheet')), findsOneWidget);
+      expect(find.text('Выбрать другой номер'), findsOneWidget);
+      expect(find.text('Найти другое жильё'), findsOneWidget);
+      expect(find.byKey(const Key('offer_unavailable_dialog')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('offer_unavailable_search')));
+      await tester.pumpAndSettle();
+      // «Найти другое жильё» ведёт на выдачу.
+      expect(find.byKey(const Key('checkout_pay')), findsNothing);
+      expect(find.byKey(const Key('chip_filters')), findsOneWidget);
     });
   });
 }

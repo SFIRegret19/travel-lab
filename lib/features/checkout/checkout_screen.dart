@@ -120,6 +120,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         context,
         oldPrice: shown,
         newPrice: priceAfterChange(shown),
+        v2: ref.read(appVariantProvider).isV2,
       );
     });
   }
@@ -246,15 +247,35 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       case ApiErrorCode.priceChanged:
         final total = e.currentTotal;
         if (total != null) {
-          await showPriceChangedSheet(
+          final isV2 = ref.read(appVariantProvider).isV2;
+          final accepted = await showPriceChangedSheet(
             context,
             oldPrice: price.total,
             newPrice: total,
+            v2: isV2,
           );
-          if (mounted) setState(() => _surcharge += total - price.total);
+          if (!mounted) return;
+          if (!accepted) {
+            // v2: при подорожании гость выбрал другой номер.
+            ref.invalidate(roomsProvider(selection.hotel.id));
+            if (context.canPop()) context.pop();
+            return;
+          }
+          setState(() => _surcharge += total - price.total);
           return;
         }
       case ApiErrorCode.offerUnavailable:
+        if (ref.read(appVariantProvider).isV2) {
+          final anotherRoom = await showOfferUnavailableSheet(context);
+          if (!mounted) return;
+          ref.invalidate(roomsProvider(selection.hotel.id));
+          if (anotherRoom) {
+            if (context.canPop()) context.pop();
+          } else {
+            context.go(Routes.results);
+          }
+          return;
+        }
         await showDialog<void>(
           context: context,
           barrierDismissible: false,

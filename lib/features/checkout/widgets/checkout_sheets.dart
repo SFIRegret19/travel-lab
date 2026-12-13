@@ -10,12 +10,29 @@ const _shape = RoundedRectangleBorder(
 
 /// Модалка «Похоже, цена изменилась». Закрывается только кнопкой «Отлично»
 /// или системной кнопкой «назад».
-Future<void> showPriceChangedSheet(
+///
+/// [v2]: объясняет, откуда разница и что деньги не списаны. Если цена
+/// выросла, вместо одной кнопки даёт выбор: принять новую цену или выбрать
+/// другой номер. Возвращает false, если выбрали другой номер.
+Future<bool> showPriceChangedSheet(
   BuildContext context, {
   required int oldPrice,
   required int newPrice,
-}) {
-  return showModalBottomSheet<void>(
+  bool v2 = false,
+}) async {
+  final raised = newPrice > oldPrice;
+  final text = v2
+      ? (raised
+            ? 'Отель обновил цену на этот тариф, пока вы заполняли форму. '
+                  'Деньги не списаны: бронь появится только после оплаты.'
+            : 'Отель обновил цену на этот тариф, пока вы выбирали номер. '
+                  'Теперь она ниже, платить нужно меньше.')
+      : (newPrice < oldPrice
+            ? 'Такое иногда бывает, но у нас хорошая новость - цена '
+                  'стала ниже. Сегодня, однозначно, ваш день!'
+            : 'К сожалению, цена выросла. Проверьте новую сумму и '
+                  'подтвердите оплату ещё раз.');
+  final accepted = await showModalBottomSheet<bool>(
     context: context,
     isDismissible: false,
     enableDrag: false,
@@ -25,80 +42,135 @@ Future<void> showPriceChangedSheet(
     useSafeArea: true,
     backgroundColor: AppColors.surface,
     shape: _shape,
-    builder: (_) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 40, 20, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Похоже, цена изменилась',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              newPrice < oldPrice
-                  ? 'Такое иногда бывает, но у нас хорошая новость - цена '
-                        'стала ниже. Сегодня, однозначно, ваш день!'
-                  : 'К сожалению, цена выросла. Проверьте новую сумму и '
-                        'подтвердите оплату ещё раз.',
-              key: const Key('price_changed_text'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 17),
-            ),
-            const SizedBox(height: 28),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _PriceTile(
-                      title: 'Старая цена',
-                      value: formatPrice(oldPrice),
-                      titleColor: AppColors.textSecondary,
-                      valueStyle: const TextStyle(
-                        fontSize: 28,
-                        color: AppColors.textSecondary,
-                        decoration: TextDecoration.lineThrough,
+    builder: (_) => PopScope(
+      // При подорожании «назад» не выбирает за гостя: только две кнопки.
+      canPop: !(v2 && raised),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 40, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Похоже, цена изменилась',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 32, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                text,
+                key: const Key('price_changed_text'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 17),
+              ),
+              const SizedBox(height: 28),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _PriceTile(
+                        title: 'Старая цена',
+                        value: formatPrice(oldPrice),
+                        titleColor: AppColors.textSecondary,
+                        valueStyle: const TextStyle(
+                          fontSize: 28,
+                          color: AppColors.textSecondary,
+                          decoration: TextDecoration.lineThrough,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _PriceTile(
-                      title: 'Новая цена',
-                      value: formatPrice(newPrice),
-                      titleColor: newPrice < oldPrice
-                          ? AppColors.ratingGreen
-                          : AppColors.textPrimary,
-                      valueStyle: TextStyle(
-                        fontSize: 28,
-                        color: newPrice < oldPrice
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _PriceTile(
+                        title: 'Новая цена',
+                        value: formatPrice(newPrice),
+                        titleColor: newPrice < oldPrice
                             ? AppColors.ratingGreen
                             : AppColors.textPrimary,
+                        valueStyle: TextStyle(
+                          fontSize: 28,
+                          color: newPrice < oldPrice
+                              ? AppColors.ratingGreen
+                              : AppColors.textPrimary,
+                        ),
+                        badge:
+                            '${newPrice < oldPrice ? '−' : '+'}'
+                            '${formatPrice((oldPrice - newPrice).abs())}',
                       ),
-                      badge:
-                          '${newPrice < oldPrice ? '−' : '+'}'
-                          '${formatPrice((oldPrice - newPrice).abs())}',
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 28),
+              Builder(
+                builder: (context) => FilledButton(
+                  key: const Key('price_changed_ok'),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(
+                    v2 && raised
+                        ? 'Принять цену ${formatPrice(newPrice)}'
+                        : 'Отлично',
                   ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 28),
-            Builder(
-              builder: (context) => FilledButton(
-                key: const Key('price_changed_ok'),
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Отлично'),
-              ),
-            ),
-          ],
+              if (v2 && raised) ...[
+                const SizedBox(height: 8),
+                Builder(
+                  builder: (context) => FilledButton.tonal(
+                    key: const Key('price_changed_other'),
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Выбрать другой номер'),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     ),
   );
+  return accepted ?? true;
+}
+
+/// v2: номер забрал другой гость. Вместо диалога с одной кнопкой «К номерам»
+/// два понятных выхода. Возвращает true для «Выбрать другой номер» и false для
+/// «Найти другое жильё».
+Future<bool> showOfferUnavailableSheet(BuildContext context) async {
+  final another = await showModalBottomSheet<bool>(
+    context: context,
+    isDismissible: false,
+    enableDrag: false,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.surface,
+    shape: _shape,
+    builder: (sheet) => PopScope(
+      canPop: false,
+      child: _StatusSheet(
+        key: const Key('offer_unavailable_sheet'),
+        icon: Icons.event_busy_rounded,
+        title: 'Номер уже забронирован',
+        text:
+            'Этот номер только что забронировал другой гость. Деньги не '
+            'списаны, введённые данные сохранены.',
+        actions: [
+          FilledButton(
+            key: const Key('offer_unavailable_other_room'),
+            onPressed: () => Navigator.pop(sheet, true),
+            child: const Text('Выбрать другой номер'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonal(
+            key: const Key('offer_unavailable_search'),
+            onPressed: () => Navigator.pop(sheet, false),
+            child: const Text('Найти другое жильё'),
+          ),
+        ],
+      ),
+    ),
+  );
+  return another ?? true;
 }
 
 /// v2: оплата не прошла из-за сети. Возвращает true, если нажали «Повторить»
@@ -233,10 +305,7 @@ class _StatusSheet extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
-            if (actions.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              ...actions,
-            ],
+            if (actions.isNotEmpty) ...[const SizedBox(height: 24), ...actions],
           ],
         ),
       ),

@@ -58,8 +58,8 @@ class MockServer {
   final MockSettings Function() settings;
   final DateTime Function() today;
 
-  /// Есть ли настоящая сеть. Спрашивается только перед оформлением брони:
-  /// без сети запрос не уходит, как и у настоящего сервера.
+  /// Есть ли настоящая сеть. Спрашивается перед каждым запросом: без сети
+  /// запрос не уходит, как и у настоящего сервера.
   final Future<bool> Function() reachable;
 
   static Future<bool> _alwaysReachable() async => true;
@@ -71,8 +71,7 @@ class MockServer {
   Future<ResponseBody> handle(RequestOptions options) async {
     final s = settings();
     if (s.latency > Duration.zero) await Future<void>.delayed(s.latency);
-    final isBooking = options.method == 'POST' && options.path == '/bookings';
-    if (s.offline || (isBooking && !await reachable())) {
+    if (s.offline || !await reachable()) {
       throw DioException.connectionError(
         requestOptions: options,
         reason: 'Нет сети',
