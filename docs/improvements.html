@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Анализ и улучшения сценария</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Палитра: нейтральный серо-синий фон, жёлтый акцент приложения, приоритеты красный/янтарный/синий.
+   Раскладка: одна колонка 1180px, секции с номерами, макеты рядами с горизонтальной прокруткой. */
+:root{
+  --bg:#F3F4F6; --surface:#FFFFFF; --text:#15171B; --muted:#585E6C; --line:#D9DCE3;
+  --accent:#EBBC00; --accent-ink:#7A5C00; --accent-soft:#FFF3C4;
+  --high:#B3261E; --high-soft:#FCE7E5; --mid:#8A5300; --mid-soft:#FFEFD0; --low:#2B5C9A; --low-soft:#E3EEFB;
+  --ok:#1B7A3E; --ok-soft:#E2F5E8;
+  --font:'Golos Text',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1013; --surface:#181A1F; --text:#ECEDF0; --muted:#A3A8B4; --line:#2D3038;
+    --accent-ink:#F0C93A; --accent-soft:#2A2410;
+    --high:#FF9A92; --high-soft:#3A1C1A; --mid:#FFB74D; --mid-soft:#33250F; --low:#8AB4F8; --low-soft:#1B2A40;
+    --ok:#6FD08C; --ok-soft:#15301F; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1013; --surface:#181A1F; --text:#ECEDF0; --muted:#A3A8B4; --line:#2D3038;
+  --accent-ink:#F0C93A; --accent-soft:#2A2410;
+  --high:#FF9A92; --high-soft:#3A1C1A; --mid:#FFB74D; --mid-soft:#33250F; --low:#8AB4F8; --low-soft:#1B2A40;
+  --ok:#6FD08C; --ok-soft:#15301F; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--font)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header.top{padding:40px 0 20px}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.1;margin:8px 0 12px;text-wrap:balance;font-weight:700}
+.lead{max-width:760px;color:var(--muted);margin:0}
+nav.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.toc .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav.toc a{flex:none;padding:6px 12px;border-radius:999px;color:var(--text);text-decoration:none;font-size:14px;font-weight:500}
+nav.toc a:hover{background:var(--line)}
+nav.toc a:focus-visible,a:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+section{padding:44px 0 8px}
+h2{font-size:clamp(22px,3vw,30px);margin:0 0 6px;text-wrap:balance}
+h2 .n{display:inline-block;min-width:34px;color:var(--accent-ink)}
+h3{font-size:19px;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 22px;max-width:780px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:860px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em;background:color-mix(in srgb,var(--surface) 70%,var(--bg))}
+tr:last-child td{border-bottom:0}
+td.num{font-weight:700;width:46px}
+.pri{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.pri.h{background:var(--high-soft);color:var(--high)}
+.pri.m{background:var(--mid-soft);color:var(--mid)}
+.pri.l{background:var(--low-soft);color:var(--low)}
+.take{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:var(--ok-soft);color:var(--ok);white-space:nowrap}
+.skip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--line);color:var(--muted)}
+.src{color:var(--muted);font-size:13px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.imp{display:flex;flex-direction:column;gap:12px}
+.imp .tag{font-size:13px;font-weight:700;color:var(--accent-ink)}
+.flow{display:grid;gap:10px}
+.flow div{border-left:3px solid var(--line);padding:2px 0 2px 12px}
+.flow b{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+.flow .res{border-left-color:var(--ok)}
+.flow ul{margin:4px 0 0;padding-left:18px}
+.flow li{margin:2px 0}
+figure{margin:0 0 18px}
+figcaption{color:var(--muted);font-size:14px;margin-top:8px;max-width:820px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:12px}
+.scroll svg{display:block;min-width:960px;width:100%;height:auto;color:var(--text)}
+svg text{font-family:var(--font);font-size:13px;fill:currentColor}
+svg .small{font-size:12px;fill:var(--muted)}
+svg .node{fill:var(--surface);stroke:currentColor;stroke-width:1.5}
+svg .new{fill:var(--accent-soft);stroke:var(--accent-ink);stroke-width:1.8}
+svg .edge{stroke:currentColor;stroke-width:1.6;fill:none}
+svg .edge.n{stroke:var(--accent-ink);stroke-width:2}
+svg .bad{fill:var(--high);font-weight:600}
+svg .badc{fill:var(--high)}
+svg .badn{fill:#fff;font-size:12px;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin:10px 0 0;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1.5px solid}
+.group{margin:0 0 36px}
+.rail{display:flex;gap:20px;overflow-x:auto;padding:6px 2px 14px;scroll-snap-type:x proximity}
+.rail figure{flex:none;scroll-snap-align:start;margin:0;width:280px}
+.rail figcaption{font-size:14px;margin-top:10px}
+.rail figcaption b{display:block;color:var(--text)}
+.table2{min-width:640px}
+.note{border-left:3px solid var(--accent-ink);background:var(--accent-soft);padding:12px 16px;border-radius:0 10px 10px 0;max-width:860px}
+footer{padding:36px 0 56px;color:var(--muted);font-size:14px}
+
+/* ===== Макеты экранов (тёмная тема приложения, цвета фиксированы) ===== */
+.phone{--p-bg:#0C0C0E;--p-s:#19181C;--p-h:#2E2E32;--p-t:#EDEDF0;--p-m:#A9A9B3;--p-a:#EBBC00;--p-on:#1A1700;--p-g:#3FC15F;
+  width:280px;height:620px;border-radius:30px;background:var(--p-bg);border:1px solid #44454d;box-shadow:0 8px 24px rgba(0,0,0,.28);
+  overflow:hidden;position:relative;color:var(--p-t);font-size:13px;line-height:1.3;display:flex;flex-direction:column;font-family:var(--font)}
+.phone .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pt{padding:14px 12px 8px;display:flex;align-items:center;gap:8px}
+.pill{flex:1;background:var(--p-h);border-radius:18px;padding:7px 12px;text-align:center}
+.pill b{display:block;font-size:14px;font-weight:600}
+.pill span{font-size:12px;color:var(--p-m)}
+.ib{width:34px;height:34px;border-radius:12px;background:var(--p-h);display:grid;place-items:center;flex:none}
+.chips{display:flex;gap:6px;padding:4px 12px 8px;overflow:hidden}
+.chip{flex:none;background:var(--p-h);border-radius:14px;padding:6px 10px;font-size:12.5px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.chip.on{background:#3A3200;box-shadow:inset 0 0 0 1.5px var(--p-a)}
+.chip.x{background:#3A3200;box-shadow:inset 0 0 0 1px var(--p-a)}
+.chip .c{color:var(--p-m);font-size:12px}
+.pb{flex:1;padding:4px 12px;overflow:hidden;display:flex;flex-direction:column;gap:10px}
+.hc{background:var(--p-s);border-radius:18px;padding:8px 8px 10px;flex:none}
+.himg{height:92px;border-radius:12px;position:relative;background:linear-gradient(135deg,hsl(var(--h) 46% 40%),hsl(calc(var(--h) + 36) 42% 22%))}
+.ht{padding:8px 4px 0}
+.ht b{font-size:14.5px;font-weight:600;display:block}
+.ht .m{color:var(--p-m);font-size:12px}
+.ht .r{margin-top:4px;font-size:12px;color:var(--p-m);display:flex;gap:6px;align-items:center}
+.ht .r em{font-style:normal;background:var(--p-g);color:#06240F;font-weight:700;border-radius:6px;padding:0 5px}
+.ht .p{margin-top:4px;font-size:17px;font-weight:600}
+.ht .p s{font-size:12px;color:var(--p-m);font-weight:400;margin-left:6px}
+.cmp{position:absolute;left:8px;bottom:8px;display:inline-flex;gap:6px;align-items:center;background:rgba(12,12,14,.82);border-radius:10px;padding:4px 9px 4px 5px;font-size:12px}
+.cmp .bx{width:18px;height:18px;border-radius:5px;border:1.5px solid #C9C9D2;display:grid;place-items:center;color:var(--p-on)}
+.cmp.on .bx{background:var(--p-a);border-color:var(--p-a)}
+.cmp.off{opacity:.45}
+.heart{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:50%;background:rgba(12,12,14,.55);display:grid;place-items:center}
+.bar{padding:10px 12px 14px;background:var(--p-bg);border-top:1px solid #26262b;display:flex;flex-direction:column;gap:8px}
+.hint{font-size:12px;color:var(--p-m);text-align:center}
+.btn{border:0;border-radius:16px;height:46px;font:600 15px var(--font);background:var(--p-a);color:var(--p-on);width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.dis{background:var(--p-h);color:#7D7D88}
+.btn.sec{background:var(--p-h);color:var(--p-t)}
+.lnk{font-size:13px;font-weight:600;color:var(--p-a);text-align:center}
+.toast{position:absolute;left:12px;right:12px;bottom:96px;background:#F1F1F4;color:#17171A;border-radius:14px;padding:10px 14px;font-size:13px;font-weight:500}
+/* таблица сравнения */
+.ch{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 12px}
+.col{background:var(--p-s);border-radius:12px;padding:6px;position:relative}
+.col .himg{height:40px;border-radius:8px}
+.col b{display:block;font-size:12px;font-weight:600;margin-top:5px;min-height:32px}
+.col .rm{position:absolute;top:10px;right:10px;width:18px;height:18px;border-radius:50%;background:rgba(12,12,14,.7);display:grid;place-items:center}
+.col .rm svg{width:11px;height:11px}
+.rows{padding:6px 12px 0;display:flex;flex-direction:column;gap:2px}
+.rl{font-size:11.5px;color:var(--p-m);margin-top:5px}
+.rv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rv span{background:var(--p-s);border-radius:8px;padding:5px 6px;font-size:12px;font-weight:500;min-height:27px;display:flex;align-items:center}
+.rv span.best{background:#173A22;color:#8BE6A5;font-weight:700}
+.buy{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 12px 14px;background:var(--p-bg);border-top:1px solid #26262b;margin-top:auto}
+.buy .btn{height:36px;font-size:13px;border-radius:12px}
+/* оформление и шторки */
+.blk{background:var(--p-s);border-radius:16px;padding:10px 12px;flex:none}
+.blk h4{margin:0 0 6px;font-size:15px;font-weight:600}
+.fld{background:var(--p-h);border-radius:10px;padding:7px 10px;font-size:13px;margin-top:6px}
+.fld small{display:block;color:var(--p-m);font-size:11.5px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#1B1A1F;border-radius:24px 24px 0 0;padding:20px 16px 16px;display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.sheet h4{margin:0;font-size:21px;font-weight:600;text-align:center}
+.sheet p{margin:0;text-align:center;color:var(--p-m);font-size:13.5px}
+.sico{width:48px;height:48px;border-radius:16px;background:var(--p-h);display:grid;place-items:center;margin:0 auto}
+.sico .i{width:26px;height:26px}
+.spin{width:24px;height:24px;border-radius:50%;border:3px solid rgba(0,0,0,.25);border-top-color:var(--p-on);flex:none}
+.spin.lg{width:30px;height:30px;border-color:#3a3a40;border-top-color:var(--p-a)}
+.fh{display:flex;align-items:center;gap:8px;padding:16px 16px 6px}
+.fh h4{margin:0;font-size:26px;font-weight:600;flex:1}
+.fh .rs{font-size:14px;font-weight:600;color:var(--p-a)}
+.fh .rs.off{color:#6C6C76}
+.fsec{padding:6px 16px 0}
+.fsec h5{margin:10px 0 8px;font-size:16px;font-weight:600}
+.wrapc{display:flex;flex-wrap:wrap;gap:6px}
+.range{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.range div{background:var(--p-h);border-radius:12px;padding:9px 12px;font-size:13px;color:var(--p-m)}
+.fbar{margin-top:auto;padding:8px 16px 16px;background:var(--p-s);border-top:1px solid #26262b}
+.act{display:flex;gap:6px;padding:0 12px 6px;overflow:hidden;align-items:center}
+.cnt{padding:0 14px 6px;font-size:12.5px;color:var(--p-m)}
+.emp{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 18px;text-align:center}
+.emp h4{margin:0;font-size:22px;font-weight:600}
+.emp p{margin:0;color:var(--p-m);font-size:13.5px}
+@media (prefers-reduced-motion:no-preference){
+  .spin{animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+    <marker id="arn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent-ink)"/></marker>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></symbol>
+    <symbol id="i-sl" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M4 4l16 16"/><circle cx="12" cy="19.5" r=".8"/></symbol>
+    <symbol id="i-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <div class="eyebrow">Домашнее задание 4 · Яндекс Путешествия, Android</div>
+    <h1>Анализ сценария бронирования и проект улучшений</h1>
+    <p class="lead">Сценарий: главный экран → результаты поиска → карточка отеля → выбор номера → оформление → подтверждение. Ниже: найденные проблемы оригинала, приоритеты, три улучшения для своей версии, схема сценария до и после, макеты изменённых экранов и состояний, влияние на монетизацию.</p>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Разделы">
+  <div class="wrap">
+    <a href="#problems">1. Проблемы</a>
+    <a href="#priority">2. Приоритеты и выбор</a>
+    <a href="#changes">3. Улучшения</a>
+    <a href="#flow">4. Схема сценария</a>
+    <a href="#mockups">5. Макеты</a>
+    <a href="#money">6. Монетизация</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="problems">
+  <h2><span class="n">1.</span>Найденные проблемы</h2>
+  <p class="sub">Шесть проблем в оригинальном приложении. Для каждой указано, где она возникает, в чём состоит и почему мешает пользователю. Номера скриншотов относятся к 43 снимкам оригинала, сделанным при выполнении ДЗ1 и ДЗ2.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>№</th><th>Проблема</th><th>Где возникает</th><th>В чём заключается</th><th>Почему мешает пользователю</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="num">1</td>
+          <td><b>Нельзя сравнить несколько отелей</b><div class="src">лишние действия, скрытая функция</div></td>
+          <td>Результаты поиска, карточка отеля, лист «Куда сохранить?» <span class="src">(скриншоты 7, 32)</span></td>
+          <td>Чтобы сопоставить 2–3 отеля, нужно по очереди открывать карточки и запоминать цену, рейтинг, расстояние и удобства. Пункт «Сравнить» есть, но спрятан под сердечком и подписан «Пока ничего нет». Он оформлен как папка для сохранения, табличного сопоставления по параметрам в сценарии нет.</td>
+          <td>Каждый кандидат стоит двух лишних переходов (открыть и вернуться). Сравнение идёт по памяти, поэтому выбор откладывается или пользователь уходит с выдачи. Это главный шаг сценария.</td>
+        </tr>
+        <tr>
+          <td class="num">2</td>
+          <td><b>Сообщение об ошибке при обрыве сети не всегда правдиво</b><div class="src">неинформативные ошибки</div></td>
+          <td>Оформление брони, кнопка «Оплатить»</td>
+          <td>При включении авиарежима приложение отреагировало на один и тот же обрыв по-разному. В первый раз показало «Похоже, этот номер уже забронировали» с кнопками «Выбрать другой номер» и «Найти другое жильё», во второй честно: «Нет интернета».</td>
+          <td>Причина названа неверно. Пользователь бросает свободный номер, теряет введённые данные и перестаёт доверять сообщениям. Ошибка стоит на самом дорогом шаге: здесь подтверждается сделка.</td>
+        </tr>
+        <tr>
+          <td class="num">3</td>
+          <td><b>Фильтры без сброса и без обзора включённых</b><div class="src">поиск и фильтрация, пустые состояния</div></td>
+          <td>Лист «Фильтры» (14 секций), выдача <span class="src">(скриншоты 7, 8)</span></td>
+          <td>В листе только «×» и «Применить». Очистить выбор можно, лишь снимая чипы по одному в длинном списке секций. На выдаче в пройденном сценарии нет места, где перечислены включённые фильтры и сбрасываются разом. Узкий набор фильтров приводит к пустой выдаче, а выхода из неё без повторного захода в лист нет.</td>
+          <td>Много лишних действий на частом шаге. Пользователь не видит, какие условия сужают выдачу, и упирается в тупик, из которого можно выбраться только вручную.</td>
+        </tr>
+        <tr>
+          <td class="num">4</td>
+          <td><b>Экран «Отменяем заказ» при обычном «Назад»</b><div class="src">недостаточная обратная связь</div></td>
+          <td>Оформление брони, кнопка «Назад» <span class="src">(скриншот 43)</span></td>
+          <td>После «Назад» открывается полноэкранный лоадер «Отменяем заказ. Нужно немного подождать» без срока ожидания и без возможности прервать.</td>
+          <td>Пользователь ничего не оплачивал, но слово «отменяем» наводит на мысль, что был заказ и, возможно, списаны деньги. Экран блокирует навигацию.</td>
+        </tr>
+        <tr>
+          <td class="num">5</td>
+          <td><b>Цена меняется на последнем шаге без объяснения</b><div class="src">информационная иерархия</div></td>
+          <td>Выдача и карточка → оформление <span class="src">(скриншоты 7, 36)</span></td>
+          <td>В списке 1 089 ₽ со скидкой −10%, на оформлении появляется окно «Похоже, цена изменилась»: 1 089 ₽ → 1 035 ₽ (−54 ₽). Единственное действие «Отлично», объяснение «Такое иногда бывает» не говорит, из чего сложилась разница. Случай подорожания в оригинале не проверялся.</td>
+          <td>О расхождении пользователь узнаёт, когда уже заполнил форму. Непонятно, откуда разница, и при росте цены нужен выбор, а не одна кнопка.</td>
+        </tr>
+        <tr>
+          <td class="num">6</td>
+          <td><b>Быстрый повторный тап открывает карточку дважды</b><div class="src">навигация</div></td>
+          <td>Результаты поиска, тап по карточке отеля</td>
+          <td>Два быстрых тапа открывают одну и ту же карточку два раза подряд.</td>
+          <td>Один «назад» не возвращает в список, а показывает ту же карточку ещё раз. Выглядит как сбой, а не как шаг сценария.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="priority">
+  <h2><span class="n">2.</span>Приоритеты и выбор</h2>
+  <p class="sub">Приоритет определяется четырьмя вопросами: мешает ли проблема дойти до брони, насколько часто с ней сталкиваются, чем рискует пользователь (деньги, доверие) и насколько дорого исправить. Для правки выбраны три проблемы разных этапов сценария: выбор, оформление и поиск.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>№</th><th>Проблема</th><th>Приоритет</th><th>Обоснование</th><th>Решение</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td>Нет сравнения отелей</td><td><span class="pri h">Высокий</span></td><td>Затрагивает главный шаг выбора и каждого, кто выбирает из нескольких вариантов. Лишние действия повторяются на каждом кандидате.</td><td><span class="take">Исправляем</span></td></tr>
+        <tr><td class="num">2</td><td>Ложная ошибка при обрыве сети</td><td><span class="pri h">Высокий</span></td><td>Прямая потеря брони на шаге оплаты. Пользователь не может понять, что произошло, и отказывается от свободного номера.</td><td><span class="take">Исправляем</span></td></tr>
+        <tr><td class="num">3</td><td>Фильтры без сброса и обзора</td><td><span class="pri m">Средний</span></td><td>Не блокирует сценарий, но стоит много лишних действий на частом шаге и создаёт тупик при пустой выдаче.</td><td><span class="take">Исправляем</span></td></tr>
+        <tr><td class="num">4</td><td>«Отменяем заказ» при «Назад»</td><td><span class="pri l">Низкий</span></td><td>Касается формулировки и ожидания. Не мешает дойти до цели и не ведёт к потере брони.</td><td><span class="skip">Не берём: мелкая правка текста</span></td></tr>
+        <tr><td class="num">5</td><td>Цена меняется на последнем шаге</td><td><span class="pri l">Низкий</span></td><td>В наблюдавшемся случае цена снизилась, и доверие не страдает. Повышение цены не проверялось.</td><td><span class="skip">Не берём: нет данных о тяжёлом случае</span></td></tr>
+        <tr><td class="num">6</td><td>Двойной тап открывает карточку дважды</td><td><span class="pri l">Низкий</span></td><td>Дефект навигации, а не проблема сценария. Редкий и обратимый.</td><td><span class="skip">Не берём: несущественно</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="sub" style="margin-top:14px">Проблемы 4–6 не отвергаются. Если останется время при реализации, их можно закрыть малыми правками, но на оценку и защиту выносятся три выбранные.</p>
+</section>
+
+<section id="changes">
+  <h2><span class="n">3.</span>Выбранные улучшения</h2>
+  <p class="sub">Формат: проблема → предлагаемое изменение → ожидаемый результат.</p>
+  <div class="grid3">
+
+    <article class="card imp">
+      <div class="tag">Улучшение 1 · проблема 1 · высокий приоритет</div>
+      <h3>Сравнение отелей на выдаче</h3>
+      <div class="flow">
+        <div><b>Проблема</b>Чтобы сравнить 2–3 отеля, приходится открывать карточки по очереди и держать данные в памяти.</div>
+        <div><b>Изменение</b>
+          <ul>
+            <li>На карточке в выдаче появляется флажок «Сравнить», выбрать можно до трёх отелей.</li>
+            <li>Нижняя панель «Сравнить · N» появляется после первого выбора, кнопка активна с двух отелей.</li>
+            <li>Экран «Сравнение»: цена за ночь, рейтинг, расстояние, звёзды, питание, бесплатная отмена, парковка. Лучшее значение подсвечено, колонка убирается крестиком.</li>
+            <li>Кнопка «Выбрать» в колонке ведёт в карточку отеля. Сердечко и «Куда сохранить?» остаются как есть.</li>
+          </ul>
+        </div>
+        <div class="res"><b>Ожидаемый результат</b>Отели сопоставляются на одном экране вместо 2–3 переходов туда и обратно. «Назад» возвращает на выдачу с сохранённым выбором.</div>
+      </div>
+    </article>
+
+    <article class="card imp">
+      <div class="tag">Улучшение 2 · проблема 2 · высокий приоритет</div>
+      <h3>Честная ошибка сети при оплате</h3>
+      <div class="flow">
+        <div><b>Проблема</b>При обрыве сети приложение иногда сообщает «номер уже забронировали», хотя номер свободен.</div>
+        <div><b>Изменение</b>
+          <ul>
+            <li>Причина определяется до показа сообщения. Нет сети или таймаут: «Нет соединения. Заказ не оформлен» с кнопкой «Повторить», введённые данные сохраняются.</li>
+            <li>«Номер уже забронирован» показывается только если сервер ответил конфликтом 409.</li>
+            <li>Если ответа нет уже после отправки, экран «Проверяем заказ». Повтор идёт с тем же ключом идемпотентности, второй брони не будет.</li>
+          </ul>
+        </div>
+        <div class="res"><b>Ожидаемый результат</b>Одна причина даёт одно сообщение. Свободный номер не теряется, повтор делается одним нажатием без перезаполнения формы.</div>
+      </div>
+    </article>
+
+    <article class="card imp">
+      <div class="tag">Улучшение 3 · проблема 3 · средний приоритет</div>
+      <h3>Фильтры: сброс и выход из тупика</h3>
+      <div class="flow">
+        <div><b>Проблема</b>Выбор фильтров нельзя очистить разом, не видно, что включено, а пустая выдача не объясняет причину.</div>
+        <div><b>Изменение</b>
+          <ul>
+            <li>В шапке листа «Фильтры» кнопка «Сбросить» (неактивна, пока ничего не выбрано), на кнопке внизу живой счётчик «Показать N вариантов».</li>
+            <li>Над списком выдачи строка включённых фильтров: каждый снимается крестиком, есть «Сбросить всё».</li>
+            <li>При пустой выдаче экран называет включённые условия и предлагает убрать то, что сужает сильнее всего, или сбросить всё.</li>
+          </ul>
+        </div>
+        <div class="res"><b>Ожидаемый результат</b>Сброс одним нажатием вместо снятия чипов по одному. Пользователь видит, что включено, и выходит из пустой выдачи за один шаг без возврата в лист.</div>
+      </div>
+    </article>
+
+  </div>
+</section>
+
+<section id="flow">
+  <h2><span class="n">4.</span>Схема улучшенного сценария</h2>
+  <p class="sub">Сначала сценарий оригинала с местами, где возникают проблемы. Затем сценарий своей версии: жёлтым выделено новое, стрелки показывают новые и изменённые переходы.</p>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 1100 250" role="img" aria-label="Сценарий оригинала: шесть экранов подряд. Под выдачей отмечены проблемы 1, 3 и 6, под оформлением проблемы 2, 4 и 5.">
+        <g>
+          <rect class="node" x="10" y="30" width="132" height="54" rx="12"/><text x="76" y="62" text-anchor="middle">Главный экран</text>
+          <rect class="node" x="190" y="30" width="132" height="54" rx="12"/><text x="256" y="62" text-anchor="middle">Выдача</text>
+          <rect class="node" x="370" y="30" width="132" height="54" rx="12"/><text x="436" y="62" text-anchor="middle">Карточка отеля</text>
+          <rect class="node" x="550" y="30" width="132" height="54" rx="12"/><text x="616" y="62" text-anchor="middle">Номера</text>
+          <rect class="node" x="730" y="30" width="132" height="54" rx="12"/><text x="796" y="62" text-anchor="middle">Оформление</text>
+          <rect class="node" x="910" y="30" width="132" height="54" rx="12"/><text x="976" y="62" text-anchor="middle">Подтверждение</text>
+        </g>
+        <g class="edge">
+          <path d="M142 57H188" marker-end="url(#ar)"/><path d="M322 57H368" marker-end="url(#ar)"/><path d="M502 57H548" marker-end="url(#ar)"/><path d="M682 57H728" marker-end="url(#ar)"/><path d="M862 57H908" marker-end="url(#ar)"/>
+        </g>
+        <path d="M256 84V118" stroke="var(--high)" stroke-width="1.6" stroke-dasharray="4 3" fill="none"/>
+        <path d="M796 84V118" stroke="var(--high)" stroke-width="1.6" stroke-dasharray="4 3" fill="none"/>
+
+        <g><circle class="badc" cx="208" cy="134" r="9"/><text class="badn" x="208" y="138" text-anchor="middle">1</text><text class="bad" x="224" y="138">Нет сравнения отелей</text></g>
+        <g><circle class="badc" cx="208" cy="160" r="9"/><text class="badn" x="208" y="164" text-anchor="middle">3</text><text class="bad" x="224" y="164">Фильтры без сброса</text></g>
+        <g><circle class="badc" cx="208" cy="186" r="9"/><text class="badn" x="208" y="190" text-anchor="middle">6</text><text class="bad" x="224" y="190">Двойной тап по карточке</text></g>
+
+        <g><circle class="badc" cx="748" cy="134" r="9"/><text class="badn" x="748" y="138" text-anchor="middle">2</text><text class="bad" x="764" y="138">Ложная ошибка сети</text></g>
+        <g><circle class="badc" cx="748" cy="160" r="9"/><text class="badn" x="748" y="164" text-anchor="middle">4</text><text class="bad" x="764" y="164">«Отменяем заказ» при «Назад»</text></g>
+        <g><circle class="badc" cx="748" cy="186" r="9"/><text class="badn" x="748" y="190" text-anchor="middle">5</text><text class="bad" x="764" y="190">Цена меняется без объяснения</text></g>
+      </svg>
+    </div>
+    <figcaption>Оригинал. Сценарий линейный, проблемы сгруппированы на двух шагах: выбор отеля (выдача) и оплата (оформление).</figcaption>
+  </figure>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 1100 300" role="img" aria-label="Улучшенный сценарий: от выдачи отходят три новых ветки: фильтры со сбросом, пустая выдача с причиной и экран сравнения, ведущий в карточку отеля. От оформления отходят два новых состояния: нет соединения с повтором и проверка заказа, ведущая в подтверждение.">
+        <g>
+          <rect class="node" x="10" y="30" width="132" height="54" rx="12"/><text x="76" y="62" text-anchor="middle">Главный экран</text>
+          <rect class="node" x="190" y="30" width="132" height="54" rx="12"/><text x="256" y="62" text-anchor="middle">Выдача</text>
+          <rect class="node" x="370" y="30" width="132" height="54" rx="12"/><text x="436" y="62" text-anchor="middle">Карточка отеля</text>
+          <rect class="node" x="550" y="30" width="132" height="54" rx="12"/><text x="616" y="62" text-anchor="middle">Номера</text>
+          <rect class="node" x="730" y="30" width="132" height="54" rx="12"/><text x="796" y="62" text-anchor="middle">Оформление</text>
+          <rect class="node" x="910" y="30" width="132" height="54" rx="12"/><text x="976" y="62" text-anchor="middle">Подтверждение</text>
+        </g>
+        <g class="edge">
+          <path d="M142 57H188" marker-end="url(#ar)"/><path d="M322 57H368" marker-end="url(#ar)"/><path d="M502 57H548" marker-end="url(#ar)"/><path d="M682 57H728" marker-end="url(#ar)"/><path d="M862 57H908" marker-end="url(#ar)"/>
+        </g>
+
+        <rect class="new" x="20" y="190" width="150" height="58" rx="12"/>
+        <text x="95" y="215" text-anchor="middle" font-weight="600">Фильтры</text><text class="small" x="95" y="233" text-anchor="middle">Сбросить · счётчик</text>
+        <rect class="new" x="190" y="190" width="150" height="58" rx="12"/>
+        <text x="265" y="215" text-anchor="middle" font-weight="600">Пустая выдача</text><text class="small" x="265" y="233" text-anchor="middle">причина и выход</text>
+        <rect class="new" x="366" y="190" width="140" height="58" rx="12"/>
+        <text x="436" y="215" text-anchor="middle" font-weight="600">Сравнение</text><text class="small" x="436" y="233" text-anchor="middle">2–3 отеля</text>
+
+        <path class="edge n" d="M205 84L105 190" marker-start="url(#arn)" marker-end="url(#arn)"/>
+        <text class="small" x="120" y="132" text-anchor="end">Применить / Сбросить</text>
+        <path class="edge n" d="M265 84V190" marker-start="url(#arn)" marker-end="url(#arn)"/>
+        <text class="small" x="255" y="162" text-anchor="end">0 вариантов</text>
+        <path class="edge n" d="M300 84L396 190" marker-end="url(#arn)"/>
+        <text class="small" x="288" y="170">Сравнить</text>
+        <path class="edge n" d="M436 190V84" marker-end="url(#arn)"/>
+        <text class="small" x="446" y="140">Выбрать</text>
+
+        <rect class="new" x="690" y="190" width="150" height="58" rx="12"/>
+        <text x="765" y="215" text-anchor="middle" font-weight="600">Нет соединения</text><text class="small" x="765" y="233" text-anchor="middle">Повторить</text>
+        <rect class="new" x="890" y="190" width="150" height="58" rx="12"/>
+        <text x="965" y="215" text-anchor="middle" font-weight="600">Проверяем заказ</text><text class="small" x="965" y="233" text-anchor="middle">тот же ключ</text>
+
+        <path class="edge n" d="M765 84V190" marker-start="url(#arn)" marker-end="url(#arn)"/>
+        <text class="small" x="755" y="148" text-anchor="end">нет сети · Повторить</text>
+        <path class="edge n" d="M846 84L925 190" marker-end="url(#arn)"/>
+        <text class="small" x="893" y="150" text-anchor="end">нет ответа</text>
+        <path class="edge n" d="M965 190V84" marker-end="url(#arn)"/>
+        <text class="small" x="975" y="140">заказ уже создан</text>
+
+        <text class="small" x="20" y="285">Остальные переходы (поиск, карточка, номера, подтверждение) не меняются.</text>
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--accent-soft);border-color:var(--accent-ink)"></i>новый экран или состояние</span>
+      <span><i style="background:var(--surface);border-color:currentColor"></i>без изменений</span>
+    </div>
+    <figcaption>Своя версия. Три новые ветки у выдачи и две у оформления. Основной путь остаётся прежним, а новые переходы либо возвращают на тот же экран, либо ведут дальше по сценарию.</figcaption>
+  </figure>
+</section>
+
+<section id="mockups">
+  <h2><span class="n">5.</span>Макеты изменяемых экранов и состояний</h2>
+  <p class="sub">Показаны только изменяемые экраны. Оформление макетов совпадает с приложением (тёмная тема, жёлтый акцент). Названия отелей и цены взяты из каталога приложения.</p>
+
+  <div class="group">
+    <h3>Улучшение 1. Сравнение отелей</h3>
+    <div class="rail">
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><div class="pill"><b>Москва</b><span>25–26 сент · 1 гость</span></div></div>
+          <div class="chips"><span class="chip"><svg class="i"><use href="#i-sl"/></svg></span><span class="chip">Популярные ▾</span><span class="chip">Цена ▾</span></div>
+          <div class="pb">
+            <div class="hc"><div class="himg" style="--h:40"><span class="heart"><svg class="i"><use href="#i-heart"/></svg></span><span class="cmp on"><span class="bx"><svg class="i" style="width:12px;height:12px;stroke-width:3"><use href="#i-ok"/></svg></span>Сравнить</span></div>
+              <div class="ht"><b>Автор на Павелецкой</b><span class="m">2,7 км до центра · Хостел</span><div class="r"><em>4.7</em>608 отзывов</div><div class="p">1 089 ₽ <s>1 210 ₽</s></div></div></div>
+            <div class="hc"><div class="himg" style="--h:200"><span class="heart"><svg class="i"><use href="#i-heart"/></svg></span><span class="cmp"><span class="bx"></span>Сравнить</span></div>
+              <div class="ht"><b>The Loft</b><span class="m">1,2 км до центра · Гостиница</span><div class="r"><em>4.9</em>87 отзывов</div><div class="p">2 079 ₽</div></div></div>
+          </div>
+          <div class="bar"><div class="hint">Выберите ещё один отель</div><div class="btn dis">Сравнить · 1</div></div>
+        </div>
+        <figcaption><b>Выдача: выбран 1 отель</b>Панель появилась, кнопка неактивна до второго отеля.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><div class="pill"><b>Москва</b><span>25–26 сент · 1 гость</span></div></div>
+          <div class="chips"><span class="chip"><svg class="i"><use href="#i-sl"/></svg></span><span class="chip">Популярные ▾</span><span class="chip">Цена ▾</span></div>
+          <div class="pb">
+            <div class="hc"><div class="himg" style="--h:40"><span class="heart"><svg class="i"><use href="#i-heart"/></svg></span><span class="cmp on"><span class="bx"><svg class="i" style="width:12px;height:12px;stroke-width:3"><use href="#i-ok"/></svg></span>Сравнить</span></div>
+              <div class="ht"><b>Автор на Павелецкой</b><span class="m">2,7 км до центра · Хостел</span><div class="r"><em>4.7</em>608 отзывов</div><div class="p">1 089 ₽ <s>1 210 ₽</s></div></div></div>
+            <div class="hc"><div class="himg" style="--h:200"><span class="heart"><svg class="i"><use href="#i-heart"/></svg></span><span class="cmp on"><span class="bx"><svg class="i" style="width:12px;height:12px;stroke-width:3"><use href="#i-ok"/></svg></span>Сравнить</span></div>
+              <div class="ht"><b>The Loft</b><span class="m">1,2 км до центра · Гостиница</span><div class="r"><em>4.9</em>87 отзывов</div><div class="p">2 079 ₽</div></div></div>
+          </div>
+          <div class="bar"><div class="btn">Сравнить · 2</div><div class="lnk">Очистить выбор</div></div>
+        </div>
+        <figcaption><b>Выдача: выбрано 2 отеля</b>Кнопка активна, «Очистить выбор» снимает все флажки.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><div class="pill"><b>Москва</b><span>25–26 сент · 1 гость</span></div></div>
+          <div class="chips"><span class="chip"><svg class="i"><use href="#i-sl"/></svg></span><span class="chip">Популярные ▾</span><span class="chip">Цена ▾</span></div>
+          <div class="pb">
+            <div class="hc"><div class="himg" style="--h:12"><span class="heart"><svg class="i"><use href="#i-heart"/></svg></span><span class="cmp on"><span class="bx"><svg class="i" style="width:12px;height:12px;stroke-width:3"><use href="#i-ok"/></svg></span>Сравнить</span></div>
+              <div class="ht"><b>Копенгаген</b><span class="m">3,1 км до центра · Гостиница</span><div class="r"><em>5.0</em>312 отзывов</div><div class="p">1 975 ₽ <s>2 079 ₽</s></div></div></div>
+            <div class="hc"><div class="himg" style="--h:280"><span class="heart"><svg class="i"><use href="#i-heart"/></svg></span><span class="cmp off"><span class="bx"></span>Сравнить</span></div>
+              <div class="ht"><b>Отель «Арбат»</b><span class="m">0,8 км до центра · Гостиница</span><div class="r"><em>4.6</em>1 204 отзыва</div><div class="p">4 590 ₽</div></div></div>
+          </div>
+          <div class="toast">Можно сравнить не больше трёх отелей</div>
+          <div class="bar"><div class="btn">Сравнить · 3</div><div class="lnk">Очистить выбор</div></div>
+        </div>
+        <figcaption><b>Выдача: достигнут предел</b>Выбрано 3, у остальных флажок неактивен, при нажатии подсказка.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><span class="ib"><svg class="i"><use href="#i-back"/></svg></span><div class="pill"><b>Сравнение</b><span>Москва · 25–26 сент · 1 гость</span></div></div>
+          <div class="ch">
+            <div class="col"><span class="rm"><svg class="i"><use href="#i-x"/></svg></span><div class="himg" style="--h:40"></div><b>Автор на Павелецкой</b></div>
+            <div class="col"><span class="rm"><svg class="i"><use href="#i-x"/></svg></span><div class="himg" style="--h:200"></div><b>The Loft</b></div>
+            <div class="col"><span class="rm"><svg class="i"><use href="#i-x"/></svg></span><div class="himg" style="--h:12"></div><b>Копенгаген</b></div>
+          </div>
+          <div class="rows">
+            <div class="rl">Цена за ночь</div><div class="rv"><span class="best">1 089 ₽</span><span>2 079 ₽</span><span>1 975 ₽</span></div>
+            <div class="rl">Рейтинг</div><div class="rv"><span>4,7</span><span>4,9</span><span class="best">5,0</span></div>
+            <div class="rl">До центра</div><div class="rv"><span>2,7 км</span><span class="best">1,2 км</span><span>3,1 км</span></div>
+            <div class="rl">Звёзды</div><div class="rv"><span>нет</span><span class="best">4</span><span>3</span></div>
+            <div class="rl">Питание</div><div class="rv"><span>нет</span><span class="best">завтрак</span><span class="best">завтрак</span></div>
+            <div class="rl">Бесплатная отмена</div><div class="rv"><span class="best">да</span><span>нет</span><span class="best">да</span></div>
+            <div class="rl">Парковка</div><div class="rv"><span>нет</span><span class="best">есть</span><span>нет</span></div>
+          </div>
+          <div class="buy"><div class="btn">Выбрать</div><div class="btn">Выбрать</div><div class="btn">Выбрать</div></div>
+        </div>
+        <figcaption><b>Экран «Сравнение»</b>Лучшее значение в строке подсвечено, «Выбрать» ведёт в карточку отеля, крестик убирает колонку.</figcaption>
+      </figure>
+
+    </div>
+  </div>
+
+  <div class="group">
+    <h3>Улучшение 2. Честная ошибка сети при оплате</h3>
+    <div class="rail">
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><span class="ib"><svg class="i"><use href="#i-back"/></svg></span><div class="pill"><b>Автор на Павелецкой</b><span>25–26 сент · Гостей: 1</span></div></div>
+          <div class="pb">
+            <div class="blk"><h4>Контакты</h4><div class="fld"><small>Почта</small>ivan.ivanov@example.com</div><div class="fld"><small>Телефон</small>+7 900 123-45-67</div></div>
+            <div class="blk"><h4>Способ оплаты</h4><div class="fld">Mastercard · 4242</div></div>
+            <div class="blk"><h4>Итого</h4><div style="display:flex;justify-content:space-between"><span>К оплате</span><b>1 035 ₽</b></div></div>
+          </div>
+          <div class="bar"><div class="btn"><span class="spin"></span>Оформляем заказ…</div></div>
+        </div>
+        <figcaption><b>Оплата идёт</b>Как в оригинале и в приложении: кнопка блокируется, показан индикатор.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><span class="ib"><svg class="i"><use href="#i-back"/></svg></span><div class="pill"><b>Автор на Павелецкой</b><span>25–26 сент · Гостей: 1</span></div></div>
+          <div class="pb">
+            <div class="blk"><h4>Контакты</h4><div class="fld"><small>Почта</small>ivan.ivanov@example.com</div><div class="fld"><small>Телефон</small>+7 900 123-45-67</div></div>
+            <div class="blk"><h4>Способ оплаты</h4><div class="fld">Mastercard · 4242</div></div>
+          </div>
+          <div class="dim"></div>
+          <div class="sheet">
+            <span class="sico"><svg class="i"><use href="#i-wifi"/></svg></span>
+            <h4>Нет соединения</h4>
+            <p>Запрос не дошёл до сервера, заказ не оформлен. Проверьте интернет и повторите. Введённые данные сохранены.</p>
+            <div class="btn">Повторить</div>
+            <div class="btn sec">Закрыть</div>
+          </div>
+        </div>
+        <figcaption><b>Нет соединения</b>Одно сообщение на одну причину. Номер не упомянут, форма осталась заполненной.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><span class="ib"><svg class="i"><use href="#i-back"/></svg></span><div class="pill"><b>Автор на Павелецкой</b><span>25–26 сент · Гостей: 1</span></div></div>
+          <div class="pb">
+            <div class="blk"><h4>Контакты</h4><div class="fld"><small>Почта</small>ivan.ivanov@example.com</div><div class="fld"><small>Телефон</small>+7 900 123-45-67</div></div>
+            <div class="blk"><h4>Способ оплаты</h4><div class="fld">Mastercard · 4242</div></div>
+          </div>
+          <div class="dim"></div>
+          <div class="sheet">
+            <span class="sico"><span class="spin lg"></span></span>
+            <h4>Проверяем заказ</h4>
+            <p>Связь оборвалась после отправки. Узнаём, оформлен ли заказ. Не нажимайте «Оплатить» ещё раз: дубль не создастся.</p>
+            <div class="btn sec">Закрыть</div>
+          </div>
+        </div>
+        <figcaption><b>Ответа нет после отправки</b>Повторный запрос идёт с тем же ключом: если заказ создан, откроется подтверждение.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><span class="ib"><svg class="i"><use href="#i-back"/></svg></span><div class="pill"><b>Автор на Павелецкой</b><span>25–26 сент · Гостей: 1</span></div></div>
+          <div class="pb">
+            <div class="blk"><h4>Контакты</h4><div class="fld"><small>Почта</small>ivan.ivanov@example.com</div><div class="fld"><small>Телефон</small>+7 900 123-45-67</div></div>
+            <div class="blk"><h4>Способ оплаты</h4><div class="fld">Mastercard · 4242</div></div>
+          </div>
+          <div class="dim"></div>
+          <div class="sheet">
+            <span class="sico"><svg class="i"><use href="#i-lock"/></svg></span>
+            <h4>Номер уже забронирован</h4>
+            <p>Пока вы оформляли заказ, этот номер купил другой гость. Выберите другой номер.</p>
+            <div class="btn">Выбрать другой номер</div>
+            <div class="btn sec">Найти другое жильё</div>
+          </div>
+        </div>
+        <figcaption><b>Номер занят (только ответ 409)</b>Это сообщение остаётся, но показывается лишь когда сервер подтвердил конфликт.</figcaption>
+      </figure>
+
+    </div>
+    <div class="tbl" style="margin-top:6px">
+      <table class="table2">
+        <thead><tr><th>Что произошло</th><th>Как определяется</th><th>Что видит пользователь</th><th>Что можно сделать</th></tr></thead>
+        <tbody>
+          <tr><td>Запрос не дошёл до сервера</td><td>Нет соединения, таймаут до отправки</td><td>«Нет соединения. Заказ не оформлен»</td><td>«Повторить», данные формы сохранены</td></tr>
+          <tr><td>Ответ не получен после отправки</td><td>Обрыв после отправки запроса</td><td>«Проверяем заказ»</td><td>Повтор с тем же ключом: либо подтверждение, либо ошибка</td></tr>
+          <tr><td>Номер действительно раскуплен</td><td>Ответ сервера 409</td><td>«Номер уже забронирован»</td><td>«Выбрать другой номер», «Найти другое жильё»</td></tr>
+          <tr><td>Цена изменилась</td><td>Ответ сервера 409 с новой суммой</td><td>«Похоже, цена изменилась»</td><td>Принять новую сумму и оплатить</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="group">
+    <h3>Улучшение 3. Фильтры: сброс и выход из тупика</h3>
+    <div class="rail">
+
+      <figure>
+        <div class="phone">
+          <div class="fh"><h4>Фильтры</h4><span class="rs off">Сбросить</span><span class="ib"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="fsec">
+            <div class="wrapc"><span class="chip">Все скидки и бонусы <span class="c">6</span></span><span class="chip">Включён завтрак <span class="c">5</span></span><span class="chip">Бесплатная отмена <span class="c">7</span></span><span class="chip">4 звезды <span class="c">3</span></span><span class="chip">5 звёзд <span class="c">1</span></span><span class="chip">Парковка <span class="c">4</span></span></div>
+            <h5>Цена за все ночи</h5>
+            <div class="range"><div>от 0 ₽</div><div>до 60 000+ ₽</div></div>
+          </div>
+          <div class="fbar"><div class="btn">Показать 12 вариантов</div></div>
+        </div>
+        <figcaption><b>Фильтры: ничего не выбрано</b>«Сбросить» неактивна, на кнопке сразу видно число вариантов.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="fh"><h4>Фильтры</h4><span class="rs">Сбросить</span><span class="ib"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="fsec">
+            <div class="wrapc"><span class="chip">Все скидки и бонусы <span class="c">6</span></span><span class="chip on">Включён завтрак <span class="c">5</span></span><span class="chip on">Бесплатная отмена <span class="c">7</span></span><span class="chip">4 звезды <span class="c">3</span></span><span class="chip">5 звёзд <span class="c">1</span></span><span class="chip">Парковка <span class="c">4</span></span></div>
+            <h5>Цена за все ночи</h5>
+            <div class="range"><div>от 0 ₽</div><div style="color:var(--p-t)">до 3 000 ₽</div></div>
+          </div>
+          <div class="fbar"><div class="btn">Показать 1 вариант</div></div>
+        </div>
+        <figcaption><b>Фильтры: выбрано 3</b>«Сбросить» активна и очищает всё сразу, счётчик обновляется при каждом изменении.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><div class="pill"><b>Москва</b><span>25–26 сент · 1 гость</span></div></div>
+          <div class="chips"><span class="chip"><svg class="i"><use href="#i-sl"/>3</svg></span><span class="chip">Популярные ▾</span><span class="chip">Цена ▾</span></div>
+          <div class="act"><span class="chip x">Завтрак <svg class="i" style="width:13px;height:13px"><use href="#i-x"/></svg></span><span class="chip x">Бесплатная отмена <svg class="i" style="width:13px;height:13px"><use href="#i-x"/></svg></span><span class="chip x">до 3 000 ₽ <svg class="i" style="width:13px;height:13px"><use href="#i-x"/></svg></span></div>
+          <div class="cnt">Найден 1 вариант · <span style="color:var(--p-a);font-weight:600">Сбросить всё</span></div>
+          <div class="pb">
+            <div class="hc"><div class="himg" style="--h:12"><span class="heart"><svg class="i"><use href="#i-heart"/></svg></span></div>
+              <div class="ht"><b>Копенгаген</b><span class="m">3,1 км до центра · Гостиница</span><div class="r"><em>5.0</em>312 отзывов</div><div class="p">1 975 ₽ <s>2 079 ₽</s></div></div></div>
+          </div>
+        </div>
+        <figcaption><b>Выдача с включёнными фильтрами</b>Строка условий над списком: каждое снимается крестиком, «Сбросить всё» одним нажатием.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="pt"><div class="pill"><b>Москва</b><span>25–26 сент · 1 гость</span></div></div>
+          <div class="chips"><span class="chip"><svg class="i"><use href="#i-sl"/></svg>3</span><span class="chip">Популярные ▾</span><span class="chip">Цена ▾</span></div>
+          <div class="act"><span class="chip x">5 звёзд <svg class="i" style="width:13px;height:13px"><use href="#i-x"/></svg></span><span class="chip x">Завтрак <svg class="i" style="width:13px;height:13px"><use href="#i-x"/></svg></span><span class="chip x">до 1 000 ₽ <svg class="i" style="width:13px;height:13px"><use href="#i-x"/></svg></span></div>
+          <div class="emp">
+            <span class="sico" style="margin-top:20px"><svg class="i"><use href="#i-find"/></svg></span>
+            <h4>Ничего не найдено</h4>
+            <p>Включённые условия вместе ничего не дают. Если убрать «до 1 000 ₽», найдётся 1 вариант.</p>
+            <div class="btn">Убрать «до 1 000 ₽»</div>
+            <div class="btn sec">Сбросить все фильтры</div>
+            <div class="lnk">Изменить даты</div>
+          </div>
+        </div>
+        <figcaption><b>Пустая выдача</b>Названы условия и предложено самое сильное сужение. Остаться в тупике нельзя: три выхода в один шаг.</figcaption>
+      </figure>
+
+    </div>
+  </div>
+
+  <p class="note">Счётчики в макетах (цифры в чипах, «Показать N вариантов», «найдётся 1 вариант») примерные: в приложении их считает клиент по загруженной выдаче, в каталоге приложения 12 отелей.</p>
+</section>
+
+<section id="money">
+  <h2><span class="n">6.</span>Влияние на монетизацию</h2>
+  <p class="sub">Монетизация оригинала (ДЗ1): сервис — агент между отелем и путешественником, комиссия заложена в цену. Точка монетизации в сценарии: экран оформления, там же допродажи (страховка, трансфер). Ниже сказано, затрагивает ли каждое улучшение эту модель и не ухудшает ли основной сценарий.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Улучшение</th><th>Что именно изменяется</th><th>Не ухудшает ли сценарий</th><th>Влияние на пользователя и модель</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>1. Сравнение</b></td>
+          <td>Между выдачей и карточкой появляется необязательный шаг. Комиссия, цены, порядок выдачи и бейджи «Рекомендуем» не меняются.</td>
+          <td>Нет: шаг не блокирует переход в карточку, а из таблицы «Выбрать» ведёт прямо в воронку. Скидки и старая цена видны в таблице, поэтому скидочные предложения не теряются.</td>
+          <td>Пользователь выбирает быстрее и увереннее. Для сервиса: меньше причин уходить сравнивать отели в другое место, ожидаемо выше доля дошедших до оформления. Это гипотеза, проверяется долей перехода «выдача → оформление».</td>
+        </tr>
+        <tr>
+          <td><b>2. Честная ошибка сети</b></td>
+          <td>Меняется только текст и действие при сбое на оформлении. Допродажи и сумма заказа не затрагиваются.</td>
+          <td>Нет: пользователь получает повтор вместо возврата к поиску.</td>
+          <td>Это единственное улучшение с прямым эффектом: ложное «номер забронирован» на точке монетизации стоит потерянной брони и комиссии. Идемпотентность исключает двойную бронь, что сохраняет доверие.</td>
+        </tr>
+        <tr>
+          <td><b>3. Фильтры</b></td>
+          <td>Монетизацию напрямую не затрагивают. Коммерческие фильтры («Все скидки и бонусы») остаются на месте.</td>
+          <td>Нет: при пустой выдаче пользователь остаётся в воронке, а не уходит на начало.</td>
+          <td>Косвенно: меньше брошенных поисков из-за тупика. Платное размещение и порядок показа не меняются.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="sub" style="margin-top:14px">Что сознательно не делаем: не вводим платные места в сравнении, не скрываем коммерческие пометки, не меняем расчёт цены.</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">Учебная работа, Спирин Ф. И., группа 932609. Оригинал: Яндекс Путешествия 2.21.0 для Android. Макеты нарисованы в стиле оригинала для учебной версии приложения.</div>
+</footer>
+
+</body>
+</html>
