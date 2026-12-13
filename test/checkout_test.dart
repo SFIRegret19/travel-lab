@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:travel_lab/api/mock/mock_settings.dart';
 import 'package:travel_lab/app.dart';
+import 'package:travel_lab/core/format/formatters.dart';
 import 'package:travel_lab/core/router/app_router.dart';
 import 'package:travel_lab/core/router/routes.dart';
 import 'package:travel_lab/core/time/today_provider.dart';
@@ -59,7 +60,7 @@ void main() {
     );
     appRouter.go(Routes.checkout);
     await tester.pumpAndSettle();
-    if (withSelection && dismissModal) {
+    if (withSelection && dismissModal && settings.priceChanged) {
       await tester.tap(find.byKey(const Key('price_changed_ok')));
       await tester.pumpAndSettle();
     }
@@ -83,7 +84,11 @@ void main() {
   });
 
   testWidgets('модалка показывает старую и новую цену', (tester) async {
-    await openCheckout(tester, dismissModal: false);
+    await openCheckout(
+      tester,
+      dismissModal: false,
+      settings: const MockSettings(latency: Duration.zero, priceChanged: true),
+    );
     expect(find.text('Похоже, цена изменилась'), findsOneWidget);
     Finder inSheet(String text) => find.descendant(
       of: find.byType(BottomSheet),
@@ -98,8 +103,19 @@ void main() {
     expect(totalText(tester), '1 035 ₽');
   });
 
-  testWidgets('модалка не возвращается при перерисовке', (tester) async {
+  testWidgets('без переключателя «Цена изменилась» окна нет, цена прежняя', (
+    tester,
+  ) async {
     await openCheckout(tester);
+    expect(find.text('Похоже, цена изменилась'), findsNothing);
+    expect(totalText(tester), formatPrice(1089));
+  });
+
+  testWidgets('модалка не возвращается при перерисовке', (tester) async {
+    await openCheckout(
+      tester,
+      settings: const MockSettings(latency: Duration.zero, priceChanged: true),
+    );
     await tapKey(tester, 'late_checkout_switch');
     await tapKey(tester, 'late_checkout_switch');
     expect(find.text('Похоже, цена изменилась'), findsNothing);
@@ -115,10 +131,10 @@ void main() {
   testWidgets('поздний выезд меняет итог и кнопку', (tester) async {
     await openCheckout(tester);
     await tapKey(tester, 'late_checkout_switch');
-    expect(totalText(tester), '2 235 ₽');
-    expect(find.text('Оплатить 2 235 ₽'), findsOneWidget);
+    expect(totalText(tester), '2 289 ₽');
+    expect(find.text('Оплатить 2 289 ₽'), findsOneWidget);
     await tapKey(tester, 'late_checkout_switch');
-    expect(totalText(tester), '1 035 ₽');
+    expect(totalText(tester), '1 089 ₽');
   });
 
   testWidgets('промокод: неверный, верный и удаление', (tester) async {
@@ -141,12 +157,12 @@ void main() {
     await tester.tap(find.byKey(const Key('promo_apply')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('summary_promo')), findsOneWidget);
-    // 1 150 − 115 − 104 = 931.
-    expect(totalText(tester), '931 ₽');
+    // 1 210 − 121 − 109 = 980.
+    expect(totalText(tester), '980 ₽');
 
     await tapKey(tester, 'promo_remove');
     expect(find.byKey(const Key('summary_promo')), findsNothing);
-    expect(totalText(tester), '1 035 ₽');
+    expect(totalText(tester), '1 089 ₽');
   });
 
   testWidgets('пустое обязательное поле блокирует оплату', (tester) async {
@@ -166,9 +182,9 @@ void main() {
       'СБП',
     );
     await tapKey(tester, 'pay_mode_split');
-    expect(find.text('Оплатить 259 ₽'), findsOneWidget);
+    expect(find.text('Оплатить 273 ₽'), findsOneWidget);
     await tapKey(tester, 'pay_mode_full');
-    expect(find.text('Оплатить 1 035 ₽'), findsOneWidget);
+    expect(find.text('Оплатить 1 089 ₽'), findsOneWidget);
   });
 
   testWidgets('оплата создаёт бронь и ведёт к подтверждению', (tester) async {
@@ -180,7 +196,7 @@ void main() {
     final paid = find.byKey(const Key('confirmation_paid'));
     await tester.ensureVisible(paid);
     expect(
-      find.descendant(of: paid, matching: find.text('1 035 ₽')),
+      find.descendant(of: paid, matching: find.text('1 089 ₽')),
       findsOneWidget,
     );
   });
@@ -192,7 +208,7 @@ void main() {
     final paid = find.byKey(const Key('confirmation_paid'));
     await tester.ensureVisible(paid);
     expect(
-      find.descendant(of: paid, matching: find.text('259 ₽')),
+      find.descendant(of: paid, matching: find.text('273 ₽')),
       findsOneWidget,
     );
   });

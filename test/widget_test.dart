@@ -355,9 +355,6 @@ void main() {
 
     await tester.tap(find.byKey(const Key('offer_select_r0_0')));
     await tester.pumpAndSettle();
-    expect(find.text('Похоже, цена изменилась'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('price_changed_ok')));
-    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('field_surname_1')), 'Петрова');
     await tester.enterText(find.byKey(const Key('field_name_1')), 'Анна');
     await tester.enterText(find.byKey(const Key('field_surname_1')), 'Петрова');

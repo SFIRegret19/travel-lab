@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/format/formatters.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/variant.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/error_state.dart';
 import '../../core/widgets/photo_placeholder.dart';
@@ -133,6 +135,16 @@ class _HotelContent extends ConsumerWidget {
                       text: 'https://travel-lab.example/hotel/${hotel.id}',
                     ),
                   );
+                  if (ProviderScope.containerOf(context)
+                      .read(appVariantProvider)
+                      .isV2) {
+                    showAppToast(
+                      context,
+                      'Ссылка скопирована',
+                      icon: Icons.check_circle_outline_rounded,
+                    );
+                    return;
+                  }
                   ScaffoldMessenger.of(context)
                     ..clearSnackBars()
                     ..showSnackBar(

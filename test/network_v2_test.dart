@@ -64,8 +64,10 @@ void main() {
     );
     appRouter.go(Routes.checkout);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('price_changed_ok')));
-    await tester.pumpAndSettle();
+    if (settings.priceChanged) {
+      await tester.tap(find.byKey(const Key('price_changed_ok')));
+      await tester.pumpAndSettle();
+    }
     return container;
   }
 
@@ -100,7 +102,7 @@ void main() {
       lateCheckout: false,
       payMode: PayMode.full,
       payMethod: 'card',
-      expectedTotal: 1035,
+      expectedTotal: 1089,
     );
 
     await expectLater(
@@ -151,6 +153,21 @@ void main() {
       );
     },
   );
+
+  testWidgets('v2: ошибка сервера 500 показана уведомлением в общем стиле', (
+    tester,
+  ) async {
+    await openCheckout(
+      tester,
+      variant: AppVariant.v2,
+      settings: const MockSettings(latency: Duration.zero, serverError: true),
+    );
+    await pay(tester);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('checkout_error')), findsOneWidget);
+    expect(find.text('Сервис недоступен. Заказ не оформлен'), findsOneWidget);
+    expect(find.text('Повторить'), findsOneWidget);
+  });
 
   group('v1', () {
     testWidgets(

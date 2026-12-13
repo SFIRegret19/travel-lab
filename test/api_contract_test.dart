@@ -260,7 +260,7 @@ void main() {
         ],
         'contact': {'email': 'ivan.ivanov@example.com', 'phone': '79001234567'},
         'payment': {'mode': 'split', 'method': 'sbp'},
-        'expectedTotal': 1035,
+        'expectedTotal': 1089,
       },
     );
     expect(created.statusCode, 201);
@@ -269,7 +269,7 @@ void main() {
     conform(
       schemas['Booking'] as Json,
       await get('/bookings/${created.data!['id']}'),
-      'GET /bookings/{id}',
+      'GET /bookings/{bookingId}',
       bad,
     );
 

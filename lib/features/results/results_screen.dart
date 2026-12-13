@@ -7,6 +7,7 @@ import '../../core/router/push_once.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/variant.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/error_state.dart';
 import '../../data/models/hotel.dart';
 import '../compare/compare_state.dart';
@@ -37,15 +38,11 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
   void _toggleCompare(Hotel hotel) {
     final added = ref.read(compareProvider.notifier).toggle(hotel);
     if (added) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        const SnackBar(
-          key: Key('compare_limit'),
-          content: Text('Можно сравнить не больше трёх отелей'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    showAppToast(
+      context,
+      'Можно сравнить не больше трёх отелей',
+      key: const Key('compare_limit'),
+    );
   }
 
   @override

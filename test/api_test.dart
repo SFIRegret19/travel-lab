@@ -6,6 +6,7 @@ import 'package:travel_lab/api/mock/mock_settings.dart';
 import 'package:travel_lab/api/travel_api.dart';
 import 'package:travel_lab/core/time/today_provider.dart';
 import 'package:travel_lab/data/hotel_details.dart';
+import 'package:travel_lab/data/hotel_rooms.dart';
 import 'package:travel_lab/data/hotels_catalog.dart';
 import 'package:travel_lab/data/models/booking.dart';
 import 'package:travel_lab/features/search/search_params.dart';
@@ -31,9 +32,9 @@ void main() {
         .having((e) => e.code, 'code', code),
   );
 
-  /// Бронь отеля №3, номер r0, тариф o0 (1 089 ₽ за ночь, после пересчёта 1 035 ₽).
+  /// Бронь отеля №3, номер r0, тариф o0 (1 089 ₽ за ночь; пересчёт −5 % включает переключатель «Цена изменилась»).
   BookingRequest request({
-    int total = 1035,
+    int total = 1089,
     String email = 'ivan.ivanov@example.com',
     String phone = '79001234567',
     List<BookingGuest>? guests,
@@ -41,11 +42,12 @@ void main() {
     String? promo,
     PayMode mode = PayMode.full,
     bool lateCheckout = false,
+    String offerId = 'o0',
   }) {
     return BookingRequest(
       hotelId: '3',
       roomId: 'r0',
-      offerId: 'o0',
+      offerId: offerId,
       checkIn: checkIn,
       checkOut: checkOut,
       adults: adults,
@@ -194,8 +196,8 @@ void main() {
       );
       expect(booking.number, startsWith('TL-'));
       expect(booking.hotelName, 'Автор на Павелецкой');
-      expect(booking.total, 1035);
-      expect(booking.paidNow, 1035);
+      expect(booking.total, 1089);
+      expect(booking.paidNow, 1089);
       expect(booking.guests.single.fullName, 'Иванов Иван');
 
       final loaded = await api.getBooking(booking.id);
@@ -205,20 +207,20 @@ void main() {
 
     test('Сплит списывает четверть, промокод уменьшает сумму', () async {
       final booking = await apiWith().createBooking(
-        request(total: 931, promo: 'lab10', mode: PayMode.split),
+        request(total: 980, promo: 'lab10', mode: PayMode.split),
         idempotencyKey: 'key-2',
       );
-      expect(booking.total, 931);
-      expect(booking.paidNow, 233);
-      expect(booking.remaining, 698);
+      expect(booking.total, 980);
+      expect(booking.paidNow, 245);
+      expect(booking.remaining, 735);
     });
 
     test('поздний выезд входит в сумму', () async {
       final booking = await apiWith().createBooking(
-        request(total: 1035 + 1200, lateCheckout: true),
+        request(total: 1089 + 1200, lateCheckout: true),
         idempotencyKey: 'key-3',
       );
-      expect(booking.total, 2235);
+      expect(booking.total, 2289);
       expect(booking.lateCheckout, isTrue);
     });
 
@@ -229,7 +231,7 @@ void main() {
           isA<ApiException>()
               .having((e) => e.status, 'status', 409)
               .having((e) => e.code, 'code', ApiErrorCode.priceChanged)
-              .having((e) => e.currentTotal, 'currentTotal', 1035),
+              .having((e) => e.currentTotal, 'currentTotal', 1089),
         ),
       );
     });
@@ -313,7 +315,7 @@ void main() {
       await api.createBooking(request(), idempotencyKey: 'same');
       await expectLater(
         api.createBooking(
-          request(total: 931, promo: 'LAB10'),
+          request(total: 980, promo: 'LAB10'),
           idempotencyKey: 'same',
         ),
         apiError(400, ApiErrorCode.invalidParameter),
@@ -350,5 +352,46 @@ void main() {
         apiError(500, ApiErrorCode.internalError),
       );
     });
+  });
+
+  test('раскупленный тариф пропадает из номеров, пока режим включён', () async {
+    final container = ProviderContainer(
+      overrides: [todayProvider.overrideWithValue(DateTime(2026, 11, 18))],
+    );
+    addTearDown(container.dispose);
+    final settings = container.read(mockSettingsProvider.notifier);
+    settings.update((_) => instant.copyWith(soldOut: true));
+    final api = container.read(travelApiProvider);
+    Future<List<RoomOffer>> firstRoomOffers() async {
+      final rooms = await api.getRooms(
+        '3',
+        checkIn: checkIn,
+        checkOut: checkOut,
+        adults: 1,
+        children: 0,
+      );
+      return rooms.first.offers;
+    }
+
+    Future<int> offersOfFirstRoom() async => (await firstRoomOffers()).length;
+
+    final before = await offersOfFirstRoom();
+    await expectLater(
+      api.createBooking(request(), idempotencyKey: 'k1'),
+      apiError(409, ApiErrorCode.offerUnavailable),
+    );
+    expect(await offersOfFirstRoom(), before - 1);
+
+    // Другой тариф после отказа бронируется нормально.
+    final other = (await firstRoomOffers()).first;
+    final booked = await api.createBooking(
+      request(offerId: other.id, total: other.price),
+      idempotencyKey: 'k2',
+    );
+    expect(booked.id, isNotEmpty);
+
+    // Режим выключили: тариф снова свободен.
+    settings.update((_) => instant);
+    expect(await offersOfFirstRoom(), before);
   });
 }

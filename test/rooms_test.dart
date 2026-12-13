@@ -159,7 +159,8 @@ void main() {
   ) async {
     final container = await openRooms(tester, '3');
     await tapKey(tester, 'offer_select_r0_1');
-    expect(find.text('Похоже, цена изменилась'), findsOneWidget);
+    // Без переключателя «Цена изменилась» окна цены нет.
+    expect(find.text('Похоже, цена изменилась'), findsNothing);
     final selection = container.read(bookingSelectionProvider)!;
     expect(selection.hotel.id, '3');
     expect(selection.room.id, 'r0');

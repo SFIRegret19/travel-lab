@@ -21,6 +21,7 @@ class CheckoutPrice {
     this.lateCheckoutPrice = 0,
     this.promoPercent = 0,
     this.surcharge = 0,
+    this.repriced = true,
   });
 
   /// Сумма за весь срок, которую гость видел на экране номеров.
@@ -35,7 +36,11 @@ class CheckoutPrice {
   /// минус та, что насчитало приложение. Может быть отрицательным.
   final int surcharge;
 
-  int get current => priceAfterChange(shownTotal);
+  /// Цена на оформлении пересчитана относительно экрана номеров (−5 %). Без
+  /// пересчёта сумма равна той, что гость видел на экране номеров.
+  final bool repriced;
+
+  int get current => repriced ? priceAfterChange(shownTotal) : shownTotal;
 
   /// Строка «N ночей»: цена до скидки тарифа.
   int get gross {

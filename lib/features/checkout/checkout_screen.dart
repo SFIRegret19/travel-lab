@@ -7,12 +7,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../api/api_exception.dart';
 import '../../api/api_providers.dart';
+import '../../api/mock/mock_settings.dart';
 import '../../core/format/formatters.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/today_provider.dart';
 import '../../core/uuid.dart';
 import '../../core/variant.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/error_state.dart';
 import '../../data/hotel_details.dart';
 import '../../data/hotel_rooms.dart';
@@ -82,6 +84,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// Поправка к сумме после ответа сервера `PRICE_CHANGED`.
   int _surcharge = 0;
 
+  /// Цена изменилась с момента экрана номеров. Демо-панель включает это
+  /// переключателем «Цена изменилась»; без него окна нет и сумма прежняя.
+  late final bool _repriced = ref.read(mockSettingsProvider).priceChanged;
+
   /// Ключ идемпотентности живёт, пока не изменилось тело запроса: повтор того
   /// же запроса после обрыва связи не создаст вторую бронь.
   String? _attemptBody;
@@ -113,7 +119,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     // заново при каждой перерисовке.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final selection = ref.read(bookingSelectionProvider);
-      if (!mounted || selection == null) return;
+      if (!mounted || selection == null || !_repriced) return;
       final nights = ref.read(searchProvider).nights;
       final shown = selection.offer.price * nights;
       showPriceChangedSheet(
@@ -324,6 +330,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     // «Повторить» отправляет тот же запрос с тем же ключом. Сообщение одно на
     // все случаи, даже если бронь уже создана, а потерялся только ответ.
     final (title, _) = describeError(e);
+    if (ref.read(appVariantProvider).isV2) {
+      // v2: ошибка сервера в общем стиле приложения. Форма цела, «Повторить»
+      // уходит с тем же ключом.
+      showAppToast(
+        context,
+        '$title. Заказ не оформлен',
+        key: const Key('checkout_error'),
+        icon: Icons.error_outline_rounded,
+        actionLabel: 'Повторить',
+        onAction: () => _pay(selection, price, from, to),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
@@ -364,7 +383,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final note = promoRejected
         ? 'Промокод не найден'
         : (errors.isEmpty ? (other ?? e.message) : null);
-    if (note != null) {
+    if (note != null && ref.read(appVariantProvider).isV2) {
+      showAppToast(context, note, icon: Icons.error_outline_rounded);
+    } else if (note != null) {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
@@ -419,6 +440,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       lateCheckoutPrice: lateCheckoutPriceFor(hotel.price),
       promoPercent: _promo == null ? 0 : promoCodes[_promo]!,
       surcharge: _surcharge,
+      repriced: _repriced,
     );
     final cancelLine = cancelText(offer);
     final payTitle = _mode == PayMode.split ? price.splitPart : price.total;

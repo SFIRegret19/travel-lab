@@ -7,6 +7,8 @@ import '../../core/format/formatters.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/today_provider.dart';
+import '../../core/variant.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/error_state.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../data/hotel_rooms.dart';
@@ -171,6 +173,16 @@ class _Confirmed extends ConsumerWidget {
                     icon: const Icon(Icons.copy_rounded, size: 20),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: b.number));
+                      if (ProviderScope.containerOf(context)
+                          .read(appVariantProvider)
+                          .isV2) {
+                        showAppToast(
+                          context,
+                          'Номер заказа скопирован',
+                          icon: Icons.check_circle_outline_rounded,
+                        );
+                        return;
+                      }
                       ScaffoldMessenger.of(context)
                         ..clearSnackBars()
                         ..showSnackBar(

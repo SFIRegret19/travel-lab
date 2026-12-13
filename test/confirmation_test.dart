@@ -25,7 +25,7 @@ void main() {
   /// Создаёт бронь отеля №3 через заглушку и возвращает её id.
   Future<String> book(
     ProviderContainer container, {
-    int total = 1035,
+    int total = 1089,
     PayMode mode = PayMode.full,
     bool late = false,
     int adults = 1,
@@ -101,7 +101,7 @@ void main() {
   testWidgets('показывает номер заказа, гостей и суммы', (tester) async {
     await open(
       tester,
-      create: (c) => book(c, total: 2235, late: true, adults: 2),
+      create: (c) => book(c, total: 2289, late: true, adults: 2),
     );
     expect(find.text('Бронирование подтверждено'), findsOneWidget);
     expect(find.text('Заказ TL-482916'), findsOneWidget);
@@ -115,7 +115,7 @@ void main() {
     final paid = find.byKey(const Key('confirmation_paid'));
     await tester.ensureVisible(paid);
     expect(
-      find.descendant(of: paid, matching: find.text('2 235 ₽')),
+      find.descendant(of: paid, matching: find.text('2 289 ₽')),
       findsOneWidget,
     );
     expect(find.byKey(const Key('confirmation_remaining')), findsNothing);
@@ -126,7 +126,7 @@ void main() {
     final remaining = find.byKey(const Key('confirmation_remaining'));
     await tester.ensureVisible(remaining);
     expect(
-      find.descendant(of: remaining, matching: find.text('776 ₽, 3 платежа')),
+      find.descendant(of: remaining, matching: find.text('816 ₽, 3 платежа')),
       findsOneWidget,
     );
   });

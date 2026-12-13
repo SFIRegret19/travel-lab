@@ -66,10 +66,16 @@ class MockServer {
 
   final _bookings = <String, Json>{};
   final _replays = <String, ({String body, String bookingId})>{};
+
+  /// Тарифы, которые «забрал другой гость» при включённом «Номер раскуплен»:
+  /// после отказа они пропадают из списка номеров, как у настоящего сервера.
+  /// Выключили режим на демо-панели — тарифы возвращаются.
+  final _taken = <String>{};
   int _sequence = 0;
 
   Future<ResponseBody> handle(RequestOptions options) async {
     final s = settings();
+    if (!s.soldOut) _taken.clear();
     if (s.latency > Duration.zero) await Future<void>.delayed(s.latency);
     if (s.offline || !await reachable()) {
       throw DioException.connectionError(
@@ -187,8 +193,28 @@ class MockServer {
     _int(q['children'], 0, 6, 0, 'children');
     if (s.noRooms) return {'rooms': <Json>[]};
     final until = freeCancelUntil(from, today());
+    final rooms = <Room>[];
+    for (final r in roomsFor(hotel)) {
+      final free = [
+        for (final o in r.offers)
+          if (!_taken.contains('${hotel.id}|${r.id}|${o.id}')) o,
+      ];
+      if (free.isEmpty) continue;
+      rooms.add(
+        Room(
+          id: r.id,
+          title: r.title,
+          area: r.area,
+          beds: r.beds,
+          amenityGroups: r.amenityGroups,
+          offers: free,
+          imageHue: r.imageHue,
+          left: r.left,
+        ),
+      );
+    }
     return {
-      'rooms': [for (final r in roomsFor(hotel)) roomJson(r, until)],
+      'rooms': [for (final r in rooms) roomJson(r, until)],
     };
   }
 
@@ -236,7 +262,11 @@ class MockServer {
         fields: fields,
       );
     }
-    if (s.soldOut) {
+    // Раскупленным становится только первый выбранный тариф: другой номер
+    // после отказа бронируется нормально (пока режим не выключат).
+    final takenKey = '${hotel.id}|${body['roomId']}|${body['offerId']}';
+    if (s.soldOut && (_taken.isEmpty || _taken.contains(takenKey))) {
+      _taken.add(takenKey);
       throw _HttpError(
         409,
         ApiErrorCode.offerUnavailable,
@@ -255,6 +285,7 @@ class MockServer {
       lateCheckout: body['lateCheckout'] as bool? ?? false,
       lateCheckoutPrice: lateCheckoutPriceFor(hotel.price),
       promoPercent: promoPercentFor(promo) ?? 0,
+      repriced: s.priceChanged,
     );
     var total = price.total;
     if (s.priceChanged) total += (total * 0.04).round();
