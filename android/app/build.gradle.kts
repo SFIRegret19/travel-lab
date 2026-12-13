@@ -29,6 +29,22 @@ android {
         versionName = flutter.versionName
     }
 
+    // Две версии приложения ставятся на телефон рядом: v1 — до улучшений,
+    // v2 — с исправленными проблемами сценария (ДЗ4).
+    flavorDimensions += "version"
+    productFlavors {
+        create("v1") {
+            dimension = "version"
+            applicationIdSuffix = ".v1"
+            manifestPlaceholders["appLabel"] = "Путешествия v1"
+        }
+        create("v2") {
+            dimension = "version"
+            applicationIdSuffix = ".v2"
+            manifestPlaceholders["appLabel"] = "Путешествия v2"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

@@ -9,11 +9,23 @@
 
 ```powershell
 flutter pub get
-flutter run
+flutter run --flavor v1
+flutter run --flavor v2
 flutter test
 ```
 
 Нужен Flutter 3.47 (Dart 3.13) и Android-устройство или эмулятор.
+
+## Две версии приложения
+
+Версии собираются как Android-вкусы (flavors) и ставятся на телефон рядом, как два приложения:
+
+| Вкус | Приложение | Что внутри |
+|---|---|---|
+| `v1` | «Путешествия v1» (`ru.fspirin.travel_lab.v1`) | сценарий как в оригинале, со всеми найденными проблемами; вкус по умолчанию |
+| `v2` | «Путешествия v2» (`ru.fspirin.travel_lab.v2`) | то же, но с улучшениями из `docs/improvements.html` |
+
+Версия определяется значением `appFlavor` (`lib/core/variant.dart`). В тестах вкуса нет, поэтому `flutter test` проверяет v1; тесты v2 подменяют `appVariantProvider`.
 
 ## Клиент-серверное взаимодействие
 
