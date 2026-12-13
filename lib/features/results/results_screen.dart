@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format/formatters.dart';
+import '../../core/router/push_once.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/variant.dart';
@@ -158,7 +159,9 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     compared: isV2 ? compared : null,
                     compareLocked: compare.length >= compareLimit && !compared,
                     onCompare: () => _toggleCompare(hotel),
-                    onTap: () => context.push(Routes.hotelPath(hotel.id)),
+                    onTap: () => isV2
+                        ? pushOnce(context, Routes.hotelPath(hotel.id))
+                        : context.push(Routes.hotelPath(hotel.id)),
                     onFavorite: () =>
                         ref.read(favoritesProvider.notifier).toggle(hotel.id),
                     onPriceInfo: () =>

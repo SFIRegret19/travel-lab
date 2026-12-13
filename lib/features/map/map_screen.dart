@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/router/push_once.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/variant.dart';
 import '../../core/widgets/error_state.dart';
 import '../../data/geo.dart';
 import '../../data/models/hotel.dart';
@@ -183,7 +185,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       hotel: selected,
                       city: params.displayCity,
                       nights: nights,
-                      onTap: () => context.push(Routes.hotelPath(selected!.id)),
+                      onTap: () => ref.read(appVariantProvider).isV2
+                          ? pushOnce(context, Routes.hotelPath(selected!.id))
+                          : context.push(Routes.hotelPath(selected!.id)),
                     ),
                   ),
                 Material(
