@@ -75,7 +75,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     return Scaffold(
       bottomNavigationBar: compare.isEmpty
           ? null
-          : _CompareBar(
+          : CompareBar(
               count: compare.length,
               onOpen: () => context.push(Routes.compare),
               onClear: ref.read(compareProvider.notifier).clear,
@@ -177,8 +177,9 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
 
 /// v2: панель внизу выдачи, пока отмечен хотя бы один отель. С одним отелем
 /// кнопка неактивна: сравнивать не с чем.
-class _CompareBar extends StatelessWidget {
-  const _CompareBar({
+class CompareBar extends StatelessWidget {
+  const CompareBar({
+    super.key,
     required this.count,
     required this.onOpen,
     required this.onClear,

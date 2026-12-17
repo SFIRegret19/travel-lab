@@ -15,6 +15,7 @@ import '../../core/widgets/skeleton.dart';
 import '../../data/hotel_details.dart';
 import '../../data/hotel_reviews.dart';
 import '../../data/models/hotel.dart';
+import '../compare/compare_state.dart';
 import '../favorites/favorites_actions.dart';
 import '../favorites/favorites_state.dart';
 import '../results/widgets/price_info_sheet.dart';
@@ -96,6 +97,11 @@ class _HotelContent extends ConsumerWidget {
     final details = page.details;
     final reviews = page.reviews;
     final favorite = ref.watch(favoritesProvider).containsKey(hotel.id);
+    // v2: «Сравнить» и на карточке отеля, выбор общий с выдачей и избранным.
+    final selected = ref.watch(compareProvider);
+    final compared = ref.watch(appVariantProvider).isV2
+        ? selected.any((h) => h.id == hotel.id)
+        : null;
     final total = hotel.price * nights;
     final subtitle =
         '${formatRangeShort(params.checkIn, params.checkOut)} · '
@@ -105,10 +111,34 @@ class _HotelContent extends ConsumerWidget {
     void openRooms() => context.push(Routes.roomsPath(hotel.id));
     void editSearch() => context.push(Routes.search, extra: true);
 
+    void toggleCompare() {
+      final notifier = ref.read(compareProvider.notifier);
+      if (!notifier.toggle(hotel)) {
+        showAppToast(
+          context,
+          'Можно сравнить не больше трёх отелей',
+          key: const Key('compare_limit'),
+        );
+        return;
+      }
+      final count = ref.read(compareProvider).length;
+      if (compared == true || count < 2) return;
+      showAppToast(
+        context,
+        'Добавлено к сравнению · $count',
+        key: const Key('compare_added'),
+        icon: Icons.check_circle_outline_rounded,
+        actionLabel: 'Открыть',
+        onAction: () => context.push(Routes.compare),
+      );
+    }
+
     return Scaffold(
       bottomNavigationBar: _SelectBar(
         label: 'Выбрать от ${formatPrice(total)}',
         onTap: openRooms,
+        compared: compared,
+        onCompare: toggleCompare,
       ),
       body: CustomScrollView(
         key: const Key('hotel_scroll'),
@@ -213,10 +243,19 @@ class _HotelContent extends ConsumerWidget {
 }
 
 class _SelectBar extends StatelessWidget {
-  const _SelectBar({required this.label, required this.onTap});
+  const _SelectBar({
+    required this.label,
+    required this.onTap,
+    this.compared,
+    this.onCompare,
+  });
 
   final String label;
   final VoidCallback onTap;
+
+  /// v2: отмечен ли отель для сравнения; null скрывает кнопку (v1).
+  final bool? compared;
+  final VoidCallback? onCompare;
 
   @override
   Widget build(BuildContext context) {
@@ -229,10 +268,35 @@ class _SelectBar extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: FilledButton(
-            key: const Key('hotel_select'),
-            onPressed: onTap,
-            child: Text(label),
+          child: Row(
+            children: [
+              if (compared != null) ...[
+                OutlinedButton.icon(
+                  key: const Key('hotel_compare'),
+                  onPressed: onCompare,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 56),
+                    foregroundColor: compared!
+                        ? AppColors.accent
+                        : AppColors.textPrimary,
+                  ),
+                  icon: Icon(
+                    compared!
+                        ? Icons.check_box_rounded
+                        : Icons.check_box_outline_blank_rounded,
+                  ),
+                  label: const Text('Сравнить'),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: FilledButton(
+                  key: const Key('hotel_select'),
+                  onPressed: onTap,
+                  child: Text(label, maxLines: 1, overflow: TextOverflow.fade),
+                ),
+              ),
+            ],
           ),
         ),
       ),

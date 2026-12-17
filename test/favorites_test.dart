@@ -7,6 +7,7 @@ import 'package:travel_lab/core/router/app_router.dart';
 import 'package:travel_lab/core/router/routes.dart';
 import 'package:travel_lab/core/time/today_provider.dart';
 import 'package:travel_lab/core/variant.dart';
+import 'package:travel_lab/features/compare/compare_state.dart';
 import 'package:travel_lab/features/favorites/favorites_state.dart';
 
 import 'test_helpers.dart';
@@ -100,6 +101,47 @@ void main() {
     await tester.tap(find.text('Отменить'));
     await tester.pumpAndSettle();
     expect(container.read(favoritesProvider), hasLength(1));
+  });
+
+  testWidgets('v2: на карточке избранного есть «Сравнить», выбор общий', (
+    tester,
+  ) async {
+    final container = await open(tester, variant: AppVariant.v2);
+    await tester.tap(firstHeart());
+    await tester.pumpAndSettle();
+    final id = container.read(favoritesProvider).keys.single;
+
+    await tester.tap(find.text('Открыть'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('compare_bar')), findsNothing);
+    await tester.tap(find.byKey(Key('fav_compare_$id')));
+    await tester.pumpAndSettle();
+    expect(find.text('Сравнить · 1'), findsOneWidget);
+    expect(find.text('Выберите ещё один отель'), findsOneWidget);
+  });
+
+  testWidgets('v2: на карточке отеля есть «Сравнить», в v1 её нет', (
+    tester,
+  ) async {
+    final container = await open(
+      tester,
+      variant: AppVariant.v2,
+      location: Routes.hotelPath('3'),
+    );
+    await tester.tap(find.byKey(const Key('hotel_compare')));
+    await tester.pumpAndSettle();
+    expect(container.read(compareProvider).map((h) => h.id), ['3']);
+    expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('hotel_compare')));
+    await tester.pumpAndSettle();
+    expect(container.read(compareProvider), isEmpty);
+  });
+
+  testWidgets('v1: на карточке отеля кнопки «Сравнить» нет', (tester) async {
+    await open(tester, variant: AppVariant.v1, location: Routes.hotelPath('3'));
+    expect(find.byKey(const Key('hotel_select')), findsOneWidget);
+    expect(find.byKey(const Key('hotel_compare')), findsNothing);
   });
 
   testWidgets('v1: сердечко на главном ведёт в «Мои места» и «Сравнить»', (

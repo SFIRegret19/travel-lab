@@ -6,9 +6,12 @@ import '../../core/format/formatters.dart';
 import '../../core/router/push_once.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/photo_placeholder.dart';
 import '../../core/widgets/rating_badge.dart';
 import '../../data/models/hotel.dart';
+import '../compare/compare_state.dart';
+import '../results/results_screen.dart';
 import 'favorites_state.dart';
 
 /// v2: избранное, разделённое по типам. Отели лежат отдельно от билетов:
@@ -20,10 +23,19 @@ class FavoritesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hotels = ref.watch(favoritesProvider).values.toList();
+    // Тот же выбор «Сравнить», что и на выдаче: можно отметить отели здесь.
+    final compare = ref.watch(compareProvider);
 
     return DefaultTabController(
       length: 3,
       child: Scaffold(
+        bottomNavigationBar: compare.isEmpty
+            ? null
+            : CompareBar(
+                count: compare.length,
+                onOpen: () => context.push(Routes.compare),
+                onClear: ref.read(compareProvider.notifier).clear,
+              ),
         appBar: AppBar(
           centerTitle: true,
           leading: IconButton(
@@ -89,14 +101,28 @@ class _HotelsTab extends ConsumerWidget {
       itemCount: hotels.length,
       itemBuilder: (context, i) {
         final hotel = hotels[i];
+        final compared = ref
+            .watch(compareProvider)
+            .any((h) => h.id == hotel.id);
         return FavoriteCard(
           hotel: hotel,
           onOpen: () => pushOnce(context, Routes.hotelPath(hotel.id)),
           onRemove: () => ref.read(favoritesProvider.notifier).toggle(hotel),
+          compared: compared,
+          onCompare: () => _toggleCompare(context, ref, hotel),
         );
       },
     );
   }
+}
+
+void _toggleCompare(BuildContext context, WidgetRef ref, Hotel hotel) {
+  if (ref.read(compareProvider.notifier).toggle(hotel)) return;
+  showAppToast(
+    context,
+    'Можно сравнить не больше трёх отелей',
+    key: const Key('compare_limit'),
+  );
 }
 
 class FavoriteCard extends StatelessWidget {
@@ -105,11 +131,17 @@ class FavoriteCard extends StatelessWidget {
     required this.hotel,
     required this.onOpen,
     required this.onRemove,
+    this.compared,
+    this.onCompare,
   });
 
   final Hotel hotel;
   final VoidCallback onOpen;
   final VoidCallback onRemove;
+
+  /// v2: отмечен ли отель для сравнения; null скрывает кнопку (v1).
+  final bool? compared;
+  final VoidCallback? onCompare;
 
   @override
   Widget build(BuildContext context) {
@@ -168,6 +200,26 @@ class FavoriteCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (compared != null) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        key: Key('fav_compare_${hotel.id}'),
+                        onPressed: onCompare,
+                        style: OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          foregroundColor: compared!
+                              ? AppColors.accent
+                              : AppColors.textPrimary,
+                        ),
+                        icon: Icon(
+                          compared!
+                              ? Icons.check_box_rounded
+                              : Icons.check_box_outline_blank_rounded,
+                          size: 20,
+                        ),
+                        label: const Text('Сравнить'),
+                      ),
+                    ],
                   ],
                 ),
               ),
