@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format/formatters.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/variant.dart';
 import '../../core/widgets/edge_fade.dart';
 import '../../core/widgets/photo_placeholder.dart';
 import '../../core/widgets/rating_badge.dart';
@@ -20,6 +21,10 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recent = ref.watch(recentSearchesProvider);
+    // v1 открывает «Мои места» с папкой «Сравнить», v2 — «Избранное».
+    final favorites = ref.watch(appVariantProvider).isV2
+        ? Routes.favorites
+        : Routes.myPlaces;
 
     return Scaffold(
       body: ListView(
@@ -28,6 +33,7 @@ class HomeScreen extends ConsumerWidget {
           _Banner(
             onSearch: () => context.push(Routes.search),
             onDemo: () => showDemoSheet(context),
+            onFavorites: () => context.push(favorites),
           ),
           _ServicesRow(onHotels: () => context.push(Routes.search)),
           const _SectionTitle('Продолжить поиск'),
@@ -74,9 +80,16 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _Banner extends StatelessWidget {
-  const _Banner({required this.onSearch, required this.onDemo});
+  const _Banner({
+    required this.onSearch,
+    required this.onDemo,
+    this.onFavorites,
+  });
 
   final VoidCallback onSearch;
+
+  /// v2: сердечко открывает избранное. В v1 нажатия нет, как в клоне до ДЗ4.
+  final VoidCallback? onFavorites;
 
   /// Долгое нажатие на заголовок открывает демо-панель режимов заглушки.
   final VoidCallback onDemo;
@@ -103,11 +116,15 @@ class _Banner extends StatelessWidget {
             top: top + 12,
             left: 16,
             right: 16,
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _RoundIcon(Icons.person_rounded),
-                _RoundIcon(Icons.favorite_border_rounded),
+                const _RoundIcon(Icons.person_rounded),
+                _RoundIcon(
+                  Icons.favorite_border_rounded,
+                  key: const Key('home_favorites'),
+                  onTap: onFavorites,
+                ),
               ],
             ),
           ),
@@ -199,17 +216,21 @@ class _Banner extends StatelessWidget {
 }
 
 class _RoundIcon extends StatelessWidget {
-  const _RoundIcon(this.icon);
+  const _RoundIcon(this.icon, {super.key, this.onTap});
 
   final IconData icon;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return CircleAvatar(
+    final avatar = CircleAvatar(
       radius: 20,
       backgroundColor: Colors.black26,
       child: Icon(icon, color: Colors.white, size: 22),
     );
+    return onTap == null
+        ? avatar
+        : GestureDetector(onTap: onTap, child: avatar);
   }
 }
 

@@ -11,6 +11,8 @@ import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/error_state.dart';
 import '../../data/models/hotel.dart';
 import '../compare/compare_state.dart';
+import '../favorites/favorites_actions.dart';
+import '../favorites/favorites_state.dart';
 import '../search/search_provider.dart';
 import 'filter_summary.dart';
 import 'results_state.dart';
@@ -152,15 +154,14 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     hotel: hotel,
                     city: params.displayCity,
                     nights: params.nights,
-                    favorite: favorites.contains(hotel.id),
+                    favorite: favorites.containsKey(hotel.id),
                     compared: isV2 ? compared : null,
                     compareLocked: compare.length >= compareLimit && !compared,
                     onCompare: () => _toggleCompare(hotel),
                     onTap: () => isV2
                         ? pushOnce(context, Routes.hotelPath(hotel.id))
                         : context.push(Routes.hotelPath(hotel.id)),
-                    onFavorite: () =>
-                        ref.read(favoritesProvider.notifier).toggle(hotel.id),
+                    onFavorite: () => onHeartTap(context, ref, hotel),
                     onPriceInfo: () =>
                         showPriceInfoSheet(context, hotel, params.nights),
                   );

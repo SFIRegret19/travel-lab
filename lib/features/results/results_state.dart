@@ -217,16 +217,3 @@ bool _matches(Hotel h, SearchParams params, HotelFilters f) {
   if (f.parking && !h.parking) return false;
   return true;
 }
-
-final favoritesProvider = NotifierProvider<FavoritesNotifier, Set<String>>(
-  FavoritesNotifier.new,
-);
-
-class FavoritesNotifier extends Notifier<Set<String>> {
-  @override
-  Set<String> build() => const {};
-
-  void toggle(String id) {
-    state = state.contains(id) ? ({...state}..remove(id)) : {...state, id};
-  }
-}

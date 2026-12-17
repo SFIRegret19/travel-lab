@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import '../../features/checkout/checkout_screen.dart';
 import '../../features/compare/compare_screen.dart';
 import '../../features/confirmation/confirmation_screen.dart';
+import '../../features/favorites/favorites_screen.dart';
+import '../../features/favorites/my_places_screen.dart';
 import '../../features/map/map_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/hotel/hotel_screen.dart';
@@ -31,6 +33,12 @@ final appRouter = GoRouter(
     ),
     GoRoute(path: Routes.map, builder: (_, _) => const MapScreen()),
     GoRoute(path: Routes.compare, builder: (_, _) => const CompareScreen()),
+    GoRoute(path: Routes.favorites, builder: (_, _) => const FavoritesScreen()),
+    GoRoute(path: Routes.myPlaces, builder: (_, _) => const MyPlacesScreen()),
+    GoRoute(
+      path: Routes.compareList,
+      builder: (_, _) => const CompareListScreen(),
+    ),
     GoRoute(
       path: Routes.hotel,
       builder: (_, state) => HotelScreen(hotelId: state.pathParameters['id']!),

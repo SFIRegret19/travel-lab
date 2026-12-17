@@ -15,7 +15,8 @@ import '../../core/widgets/skeleton.dart';
 import '../../data/hotel_details.dart';
 import '../../data/hotel_reviews.dart';
 import '../../data/models/hotel.dart';
-import '../results/results_state.dart';
+import '../favorites/favorites_actions.dart';
+import '../favorites/favorites_state.dart';
 import '../results/widgets/price_info_sheet.dart';
 import '../search/search_params.dart';
 import '../search/search_provider.dart';
@@ -94,7 +95,7 @@ class _HotelContent extends ConsumerWidget {
     final nights = params.nights;
     final details = page.details;
     final reviews = page.reviews;
-    final favorite = ref.watch(favoritesProvider).contains(hotel.id);
+    final favorite = ref.watch(favoritesProvider).containsKey(hotel.id);
     final total = hotel.price * nights;
     final subtitle =
         '${formatRangeShort(params.checkIn, params.checkOut)} · '
@@ -162,8 +163,7 @@ class _HotelContent extends ConsumerWidget {
                     ? Icons.favorite_rounded
                     : Icons.favorite_border_rounded,
                 color: favorite ? Colors.redAccent : Colors.white,
-                onTap: () =>
-                    ref.read(favoritesProvider.notifier).toggle(hotel.id),
+                onTap: () => onHeartTap(context, ref, hotel),
               ),
               const SizedBox(width: 12),
             ],

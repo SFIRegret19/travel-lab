@@ -51,6 +51,9 @@ String formatFoundOffers(int n) =>
 String formatVariants(int n) =>
     '$n ${_plural(n, 'вариант', 'варианта', 'вариантов')}';
 
+/// «1 вариант жилья», «2 варианта жилья»: подпись списка «Сравнить» (v1).
+String formatLodgingCount(int n) => '${formatVariants(n)} жилья';
+
 /// «Показать 3 варианта»: подпись кнопки шторки фильтров (v2).
 String formatShowVariants(int n) => 'Показать ${formatVariants(n)}';
 
