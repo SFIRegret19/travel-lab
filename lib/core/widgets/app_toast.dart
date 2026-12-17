@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 /// v2: короткое уведомление в стиле приложения (тёмная плитка, скругление 14,
-/// жёлтое действие) вместо стандартного снекбара Material.
+/// жёлтое действие) вместо стандартного снекбара Material. Исчезает сам:
+/// снекбар с кнопкой по умолчанию висит, пока его не закроют.
 void showAppToast(
   BuildContext context,
   String text, {
@@ -17,6 +18,8 @@ void showAppToast(
     ..showSnackBar(
       SnackBar(
         key: key,
+        persist: false,
+        duration: const Duration(seconds: 4),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.surfaceHigh,
         elevation: 0,

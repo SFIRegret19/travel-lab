@@ -103,6 +103,26 @@ void main() {
     expect(container.read(favoritesProvider), hasLength(1));
   });
 
+  testWidgets('уведомление «Удалено из Сравнить» исчезает само', (
+    tester,
+  ) async {
+    await open(tester, variant: AppVariant.v1);
+    await tester.tap(firstHeart());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('save_list_compare')));
+    await tester.pumpAndSettle();
+    await tester.tap(firstHeart());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Удалено из Сравнить'), findsOneWidget);
+
+    // Таймер снекбара стартует, когда доехала анимация появления.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Удалено из Сравнить'), findsNothing);
+  });
+
   testWidgets('v2: на карточке избранного есть «Сравнить», выбор общий', (
     tester,
   ) async {
