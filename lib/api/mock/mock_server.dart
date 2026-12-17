@@ -71,11 +71,16 @@ class MockServer {
   /// после отказа они пропадают из списка номеров, как у настоящего сервера.
   /// Выключили режим на демо-панели — тарифы возвращаются.
   final _taken = <String>{};
+
+  /// Сервер уже сообщил о новой цене (`PRICE_CHANGED`): с этого момента список
+  /// номеров показывает её. Выключили режим на демо-панели — цены прежние.
+  bool _noticed = false;
   int _sequence = 0;
 
   Future<ResponseBody> handle(RequestOptions options) async {
     final s = settings();
     if (!s.soldOut) _taken.clear();
+    if (!s.priceChanged) _noticed = false;
     if (s.latency > Duration.zero) await Future<void>.delayed(s.latency);
     if (s.offline || !await reachable()) {
       throw DioException.connectionError(
@@ -182,6 +187,20 @@ class MockServer {
     };
   }
 
+  /// Тариф по новой цене; зачёркнутая цена растёт в той же пропорции.
+  RoomOffer _raised(RoomOffer o) {
+    final price = priceAfterRaise(o.price);
+    final old = o.oldPrice;
+    return RoomOffer(
+      id: o.id,
+      meal: o.meal,
+      refundable: o.refundable,
+      freeCancellationUntil: o.freeCancellationUntil,
+      price: price,
+      oldPrice: old == null ? null : (old * price / o.price).round(),
+    );
+  }
+
   Json _rooms(Hotel hotel, Map<String, dynamic> q, MockSettings s) {
     final from = _date(q['checkIn']);
     final to = _date(q['checkOut']);
@@ -197,7 +216,8 @@ class MockServer {
     for (final r in roomsFor(hotel)) {
       final free = [
         for (final o in r.offers)
-          if (!_taken.contains('${hotel.id}|${r.id}|${o.id}')) o,
+          if (!_taken.contains('${hotel.id}|${r.id}|${o.id}'))
+            s.priceChanged && _noticed ? _raised(o) : o,
       ];
       if (free.isEmpty) continue;
       rooms.add(
@@ -279,17 +299,20 @@ class MockServer {
       checkOut.month,
       checkOut.day,
     ).difference(DateTime.utc(checkIn.year, checkIn.month, checkIn.day)).inDays;
+    final perNight = s.priceChanged
+        ? priceAfterRaise(offer.first.price)
+        : offer.first.price;
     final price = CheckoutPrice(
-      shownTotal: offer.first.price * nights,
+      shownTotal: perNight * nights,
       discountPercent: offer.first.discountPercent,
       lateCheckout: body['lateCheckout'] as bool? ?? false,
       lateCheckoutPrice: lateCheckoutPriceFor(hotel.price),
       promoPercent: promoPercentFor(promo) ?? 0,
-      repriced: s.priceChanged,
+      repriced: false,
     );
-    var total = price.total;
-    if (s.priceChanged) total += (total * 0.04).round();
+    final total = price.total;
     if (body['expectedTotal'] as int != total) {
+      _noticed = true;
       throw _HttpError(
         409,
         ApiErrorCode.priceChanged,

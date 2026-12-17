@@ -257,6 +257,34 @@ void main() {
       },
     );
 
+    test('после «Цена изменилась» номера показывают новую цену', () async {
+      final api = apiWith(instant.copyWith(priceChanged: true));
+      Future<int> firstPrice() async {
+        final rooms = await api.getRooms(
+          '3',
+          checkIn: checkIn,
+          checkOut: checkOut,
+          adults: 1,
+          children: 0,
+        );
+        return rooms.first.offers.first.price;
+      }
+
+      expect(await firstPrice(), 1089);
+      await expectLater(
+        api.createBooking(request(), idempotencyKey: 'k1'),
+        apiError(409, ApiErrorCode.priceChanged),
+      );
+      expect(await firstPrice(), 1076);
+
+      // Цена из списка проходит без нового окна.
+      final booking = await api.createBooking(
+        request(total: 1076),
+        idempotencyKey: 'k2',
+      );
+      expect(booking.total, 1076);
+    });
+
     test('тариф раскуплен: 409 OFFER_UNAVAILABLE', () async {
       await expectLater(
         apiWith(instant.copyWith(soldOut: true))

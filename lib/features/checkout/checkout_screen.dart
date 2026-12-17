@@ -24,6 +24,7 @@ import '../rooms/booking_selection.dart';
 import '../rooms/rooms_state.dart';
 import '../search/search_provider.dart';
 import 'checkout_pricing.dart';
+import 'price_notice.dart';
 import 'widgets/booking_cards.dart';
 import 'widgets/checkout_sheets.dart';
 import 'widgets/form_fields.dart';
@@ -86,7 +87,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   /// Цена изменилась с момента экрана номеров. Демо-панель включает это
   /// переключателем «Цена изменилась»; без него окна нет и сумма прежняя.
-  late final bool _repriced = ref.read(mockSettingsProvider).priceChanged;
+  /// Если гость уже видел окно, номера показывают новую цену: пересчёта нет.
+  late final bool _repriced =
+      ref.read(mockSettingsProvider).priceChanged &&
+      !ref.read(priceNoticedProvider);
 
   /// Ключ идемпотентности живёт, пока не изменилось тело запроса: повтор того
   /// же запроса после обрыва связи не создаст вторую бронь.
@@ -253,6 +257,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       case ApiErrorCode.priceChanged:
         final total = e.currentTotal;
         if (total != null) {
+          // Сервер уже отдаёт новую цену: список номеров обновится.
+          ref.read(priceNoticedProvider.notifier).mark();
           final isV2 = ref.read(appVariantProvider).isV2;
           final accepted = await showPriceChangedSheet(
             context,

@@ -15,8 +15,11 @@ import 'package:travel_lab/data/hotel_details.dart';
 import 'package:travel_lab/data/hotel_rooms.dart';
 import 'package:travel_lab/data/hotels_catalog.dart';
 import 'package:travel_lab/data/models/booking.dart';
+import 'package:travel_lab/features/checkout/checkout_pricing.dart';
+import 'package:travel_lab/features/checkout/price_notice.dart';
 import 'package:travel_lab/features/search/search_params.dart';
 import 'package:travel_lab/features/rooms/booking_selection.dart';
+import 'package:travel_lab/features/rooms/rooms_state.dart';
 
 import 'test_helpers.dart';
 
@@ -312,6 +315,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('price_changed_other')), findsNothing);
       expect(find.byKey(const Key('summary_surcharge')), findsNothing);
+    });
+
+    testWidgets('v2: после «Выбрать другой номер» в списке новая цена, '
+        'окно помечено увиденным', (tester) async {
+      final container = await openCheckout(
+        tester,
+        variant: AppVariant.v2,
+        settings: raised,
+      );
+      final base = roomsFor(hotelsCatalog.firstWhere((h) => h.id == '3'))
+          .first
+          .offers
+          .first
+          .price;
+      await pay(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('price_changed_other')));
+      await tester.pumpAndSettle();
+
+      // Внутри testWidgets Future не завершится без pump: ждём через часы теста.
+      container.listen(roomsProvider('3'), (_, _) {});
+      await tester.pump(const Duration(seconds: 1));
+      final rooms = container.read(roomsProvider('3')).requireValue;
+      expect(rooms.first.offers.first.price, priceAfterRaise(base));
+      expect(container.read(priceNoticedProvider), isTrue);
     });
 
     testWidgets('v1: «раскуплен» остаётся диалогом с «К номерам»', (

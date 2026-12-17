@@ -7,6 +7,13 @@ int? promoPercentFor(String code) => promoCodes[code.trim().toUpperCase()];
 /// что была на экране номеров (1 089 → 1 035).
 int priceAfterChange(int shown) => shown - (shown * 0.05).round();
 
+/// Цена ночи, которую сервер держит после «Цена изменилась»: сначала −5 %, как
+/// на оформлении, потом +4 %. 1 089 → 1 076. Её показывает и список номеров.
+int priceAfterRaise(int perNight) {
+  final lowered = priceAfterChange(perNight);
+  return lowered + (lowered * 0.04).round();
+}
+
 /// Доплата за поздний выезд: цена ночи отеля плюс 10 %, округлённая до десятков.
 int lateCheckoutPriceFor(int pricePerNight) =>
     (pricePerNight * 1.1 / 10).round() * 10;
